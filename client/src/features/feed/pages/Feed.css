@@ -1,0 +1,213 @@
+﻿.local-feed {
+  --ink: #172c26;
+  --muted: #50625a;
+  --line: #dce7df;
+  --accent: #235a47;
+  --tint: #e4f3e9;
+  width: min(100%, 61rem);
+  margin-inline: auto;
+  padding: clamp(0.65rem, 2vw, 1.5rem) 0 2rem;
+  color: var(--ink);
+  text-align: left;
+  color-scheme: light;
+}
+
+.local-feed__hero {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  padding: clamp(1.25rem, 5vw, 3rem);
+  border-radius: clamp(1rem, 3vw, 1.75rem);
+  background: linear-gradient(115deg, #123529, #20533f);
+  color: #e1eee6;
+}
+
+.local-feed__hero::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: repeating-radial-gradient(
+    circle at 91% 46%, transparent 0 23px, rgb(170 225 190 / 14%) 24px 25px
+  );
+  mask-image: linear-gradient(90deg, transparent 25%, #000 82%);
+  content: "";
+  pointer-events: none;
+}
+
+.local-feed__location {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid #628775;
+  border-radius: 999px;
+  background: #254b3b;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.local-feed__location::before {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #b9efc9;
+  content: "";
+}
+
+.local-feed__hero h1 {
+  margin: 0.6rem 0;
+  color: #fff;
+  font-size: clamp(2rem, 6vw, 4rem);
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}
+
+.local-feed h2 {
+  margin: clamp(1.25rem, 4vw, 2rem) 0 0.85rem;
+  color: var(--ink);
+  font-size: clamp(1.15rem, 3vw, 1.45rem);
+  font-weight: 700;
+}
+
+.local-feed__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.local-feed__card {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: clamp(0.9rem, 2.5vw, 1.35rem);
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(23 44 38 / 5%);
+  overflow-wrap: anywhere;
+}
+
+.local-feed__author {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.85rem;
+}
+
+.local-feed__author p {
+  color: var(--muted);
+  font-size: 0.73rem;
+  line-height: 1.45;
+}
+
+.local-feed__avatar {
+  display: grid;
+  flex: 0 0 2.45rem;
+  height: 2.45rem;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 0.74rem;
+  font-weight: 750;
+}
+
+.local-feed__content {
+  flex: 1;
+  padding-block: 1.1rem;
+}
+
+.local-feed__category {
+  display: inline-block;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.local-feed__content h3 {
+  margin: 0.5rem 0 0.4rem;
+  font-size: clamp(1.05rem, 2.5vw, 1.3rem);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.local-feed__content p {
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.local-feed__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--line);
+}
+
+.local-feed__actions button {
+  min-height: 44px;
+  padding: 0.25rem 0.45rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.local-feed__actions button:last-child {
+  margin-left: auto;
+}
+
+.local-feed__actions button:hover {
+  background: var(--tint);
+  color: var(--accent);
+}
+
+.local-feed__actions button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.local-feed__actions button[aria-pressed="true"] {
+  background: #fbe9ee;
+  color: #9b244a;
+}
+
+@media (max-width: 720px) {
+  .local-feed__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 360px) {
+  .local-feed__actions button:last-child {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .local-feed {
+    --ink: #edf7ef;
+    --muted: #b6c9bd;
+    --line: #41564b;
+    --accent: #bcf0cb;
+    --tint: #304b3c;
+    color-scheme: dark;
+  }
+
+  .local-feed__card {
+    background: #202f29;
+  }
+
+  .local-feed__actions button[aria-pressed="true"] {
+    background: #563144;
+    color: #ffc7da;
+  }
+}

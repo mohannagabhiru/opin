@@ -1,4 +1,5 @@
-import { useState } from "react";
+﻿import { useState } from "react";
+import "./Feed.css";
 
 interface MockOpinion {
   id: string;
@@ -80,79 +81,63 @@ export default function FeedPage() {
   }
 
   return (
-    <main className="feed-page">
-      <header className="feed-header">
-        <div>
-          <p className="eyebrow">YOUR COMMUNITY</p>
-          <h1>Your local pulse</h1>
-          <p className="feed-subtitle">
-            Discover what people around you are thinking.
-          </p>
-        </div>
-
-        <div className="location-badge">
-          <span>📍</span>
-          <span>Indiranagar, Bengaluru</span>
-        </div>
+    <section className="local-feed" aria-labelledby="local-feed-title">
+      <header className="local-feed__hero">
+        <p className="local-feed__location">Indiranagar, Bengaluru</p>
+        <h1 id="local-feed-title">Your local pulse</h1>
+        <p>Discover what people around you are thinking.</p>
       </header>
 
-      <section className="feed-list">
-        {mockOpinions.map((opinion) => {
-          const isLiked = likedOpinions.includes(opinion.id);
+      <section aria-labelledby="local-feed-discussions">
+        <h2 id="local-feed-discussions">Neighborhood discussions</h2>
+        <div className="local-feed__grid">
+          {mockOpinions.map((opinion) => {
+            const isLiked = likedOpinions.includes(opinion.id);
 
-          return (
-            <article className="opinion-card" key={opinion.id}>
-              <div className="opinion-author">
-                <div className="avatar">{opinion.initials}</div>
-
-                <div className="author-details">
-                  <strong>{opinion.username}</strong>
-                  <span>
-                    {opinion.location} · {opinion.time}
+            return (
+              <article className="local-feed__card" key={opinion.id}>
+                <div className="local-feed__author">
+                  <span className="local-feed__avatar" aria-hidden="true">
+                    {opinion.initials}
                   </span>
+                  <div>
+                    <strong>{opinion.username}</strong>
+                    <p>{opinion.location} · {opinion.time}</p>
+                  </div>
                 </div>
 
-                <span className="category-tag">{opinion.category}</span>
-              </div>
+                <div className="local-feed__content">
+                  <span className="local-feed__category">{opinion.category}</span>
+                  <h3>{opinion.title}</h3>
+                  <p>{opinion.content}</p>
+                </div>
 
-              <div className="opinion-content">
-                <h2>{opinion.title}</h2>
-                <p>{opinion.content}</p>
-              </div>
-
-              <footer className="opinion-actions">
-                <button
-                  type="button"
-                  className={`action-button ${isLiked ? "liked" : ""}`}
-                  onClick={() => toggleLike(opinion.id)}
-                  aria-pressed={isLiked}
-                >
-                  {isLiked ? "♥" : "♡"}{" "}
-                  {opinion.likes + (isLiked ? 1 : 0)} Likes
-                </button>
-
-                <button
-                  type="button"
-                  className="action-button"
-                  onClick={() =>
-                    alert(`Comments for "${opinion.title}" coming soon!`)
-                  }
-                >
-                  ♧ {opinion.comments} Comments
-                </button>
-
-                <button
-                  type="button"
-                  className="action-button location-action"
-                  onClick={() => alert(opinion.location)}
-                >
-                  ↗ Location
-                </button>
-              </footer>
-            </article>
-          );
-        })}
+                <footer className="local-feed__actions">
+                  <button
+                    type="button"
+                    onClick={() => toggleLike(opinion.id)}
+                    aria-pressed={isLiked}
+                  >
+                    <span aria-hidden="true">{isLiked ? "♥" : "♡"}</span>{" "}
+                    {opinion.likes + (isLiked ? 1 : 0)} Likes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      alert(`Comments for "${opinion.title}" coming soon!`)
+                    }
+                  >
+                    {opinion.comments} Comments
+                  </button>
+                  <button type="button" onClick={() => alert(opinion.location)}>
+                    Location <span aria-hidden="true">↗</span>
+                  </button>
+                </footer>
+              </article>
+            );
+          })}
+        </div>
       </section>
-    </main>
+    </section>
   );
 }
