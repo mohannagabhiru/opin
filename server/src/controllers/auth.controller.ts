@@ -77,7 +77,6 @@ export const login = async (
 ) => {
   try {
     const { email, password } = req.body;
-    console.log("in login", email, password);
     const { user, accessToken } = await loginUser(
       email,
       password
@@ -131,11 +130,7 @@ export const logout = async (
   res: Response
 ) => {
   try {
-    await User.findByIdAndUpdate(req.userId, {
-      $set: {
-        activeSessionId: null,
-      },
-    });
+    await User.setSession(req.userId, null);
 
     res.clearCookie("accessToken", {
       httpOnly: true,

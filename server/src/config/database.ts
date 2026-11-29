@@ -1,11 +1,8 @@
-import mongoose from "mongoose";
+import { Pool } from "pg";
 
-export const connectDatabase = async (): Promise<void> => {
-  try {
-    await mongoose.connect(process.env.MONGODB_URI!);
+export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
-  } catch (error) {
-    console.error("MongoDB connection failed:", error);
-    process.exit(1);
-  }
-};
+export async function connectDatabase(): Promise<void> {
+  await pool.query("SELECT id FROM users LIMIT 0");
+  await pool.query("SELECT id FROM opinions LIMIT 0");
+}

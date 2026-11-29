@@ -1,149 +1,69 @@
+import { randomBytes } from "node:crypto";
+import { pool } from "../config/database";
+import type { CreateOpinionInput } from "../validators/opinion.validator";
 
-import { Schema, model, Types } from "mongoose";
-
-const opinionSchema = new Schema(
-  {
-    authorId: {
-      type: Schema.Types.ObjectId,
-      ref: "User",
-      required: true,
-      immutable: true,
-    },
-
-    content: {
-      text: {
-        type: String,
-        required: true,
-        trim: true,
-        maxlength: 5000,
-      },
-    },
-
-    location: {
-      displayName: {
-        type: String,
-        required: true,
-        maxlength: 300,
-      },
-
-      normalizedName: {
-        type: String,
-        required: true,
-        maxlength: 300,
-      },
-
-      countryCode: {
-        type: String,
-        maxlength: 2,
-      },
-
-      region: {
-        type: String,
-        maxlength: 150,
-      },
-
-      city: {
-        type: String,
-        maxlength: 150,
-      },
-
-      osmType: {
-        type: String,
-        required: true,
-        maxlength: 20,
-      },
-
-      osmId: {
-        type: String,
-        required: true,
-        maxlength: 40,
-      },
-
-      geo: {
-        type: {
-          type: String,
-          enum: ["Point"],
-          required: true,
-          default: "Point",
-        },
-
-        coordinates: {
-          type: [Number],
-          required: true,
-          validate: {
-            validator: (coordinates: number[]) =>
-              Array.isArray(coordinates) &&
-              coordinates.length === 2 &&
-              coordinates.every(Number.isFinite) &&
-              coordinates[0] >= -180 &&
-              coordinates[0] <= 180 &&
-              coordinates[1] >= -90 &&
-              coordinates[1] <= 90,
-            message: "Invalid GeoJSON coordinates",
-          },
-        },
-      },
-    },
-
-    status: {
-      type: String,
-      enum: ["published", "hidden", "deleted"],
-      default: "published",
-      required: true,
-    },
-  },
-  {
-    timestamps: true,
-    versionKey: false,
-  }
-);
-
-opinionSchema.index({
-  status: 1,
-  createdAt: -1,
-  _id: -1,
-});
-
-opinionSchema.index({
-  authorId: 1,
-  createdAt: -1,
-  _id: -1,
-});
-
-opinionSchema.index({
-  "location.normalizedName": 1,
-  status: 1,
-  createdAt: -1,
-  _id: -1,
-});
-
-opinionSchema.index({
-  "location.geo": "2dsphere",
-});
-
-export interface OpinionDocument {
-  _id: Types.ObjectId;
-  authorId: Types.ObjectId;
-  content: { text: string };
-  location: {
-    displayName: string;
-    normalizedName: string;
-    countryCode?: string;
-    region?: string;
-    city?: string;
-    osmType: string;
-    osmId: string;
-    geo: {
-      type: "Point";
-      coordinates: [number, number];
-    };
-  };
-  status: "published" | "hidden" | "deleted";
-  createdAt: Date;
-  updatedAt: Date;
+interface OpinionRow {
+  id: string;
+  author_id: string;
+  content_text: string;
+  display_name: string;
+  normalized_name: string;
+  country_code: string | null;
+  region: string | null;
+  city: string | null;
+  osm_type: string;
+  osm_id: string;
+  longitude: number;
+  latitude: number;
+  status: string;
+  created_at: Date;
+  updated_at: Date;
 }
 
-export const OpinionModel = model(
-  "Opinion",
-  opinionSchema
-);
+function toOpinion(row: OpinionRow) {
+  return {
+    _id: row.id,
+    authorId: row.author_id,
+    content: { text: row.content_text },
+    location: {
+      displayName: row.display_name,
+      normalizedName: row.normalized_name,
+      countryCode: row.country_code ?? undefined,
+      region: row.region ?? undefined,
+      city: row.city ?? undefined,
+      osmType: row.osm_type,
+      osmId: row.osm_id,
+      geo: { type: "Point", coordinates: [row.longitude, row.latitude] },
+    },
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function insertOpinion(authorId: string, text: string, location: CreateOpinionInput["location"], displayName: string, normalizedName: string) {
+  const result = await pool.query<OpinionRow>(
+    `INSERT INTO opinions (id, author_id, content_text, display_name, normalized_name,
+       country_code, region, city, osm_type, osm_id, longitude, latitude)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+    [randomBytes(12).toString("hex"), authorId, text, displayName, normalizedName,
+      location.countryCode, location.region, location.city, location.osmType, location.osmId,
+      location.longitude, location.latitude],
+  );
+  return toOpinion(result.rows[0]!);
+}
+
+export async function findPublished(limit: number, authorId?: string, cursor?: { createdAt: string; id: string }) {
+  const params: (string | number)[] = [limit];
+  let sql = "SELECT * FROM opinions WHERE status = 'published'";
+  if (authorId) {
+    params.push(authorId);
+    sql += ` AND author_id = $${params.length}`;
+  }
+  if (cursor) {
+    params.push(cursor.createdAt, cursor.id);
+    sql += ` AND (created_at, id) < ($${params.length - 1}, $${params.length})`;
+  }
+  const result = await pool.query<OpinionRow>(sql + " ORDER BY created_at DESC, id DESC LIMIT $1", params);
+  return result.rows.map(toOpinion);
+}

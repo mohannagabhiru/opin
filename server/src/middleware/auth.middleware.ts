@@ -26,8 +26,7 @@ export const requireAuth = async (
 
     const payload = verifyAccessToken(token);
 
-    const user = await User.findById(payload.sub)
-      .select("+activeSessionId");
+    const user = await User.findSession(payload.sub);
 
     if (!user) {
       return res.status(401).json({

@@ -1,10 +1,9 @@
-import { Types } from "mongoose";
-import { OpinionModel } from "../models/Opinion";
+import { findPublished, insertOpinion } from "../models/Opinion";
 import type { CreateOpinionInput } from "../validators/opinion.validator";
 
 interface FeedOptions {
   limit: number;
-  cursor?: string;
+  cursor?: string | undefined;
   authorId?: string;
 }
 
@@ -27,7 +26,7 @@ export class OpinionServiceError extends Error {
 export async function createOpinion(
   input: CreateOpinionInput & { authorId: string },
 ) {
-  if (!Types.ObjectId.isValid(input.authorId)) {
+  if (!/^[0-9a-f]{24}$/i.test(input.authorId)) {
     throw new OpinionServiceError("INVALID_AUTHOR_ID");
   }
 
@@ -46,40 +45,12 @@ export async function createOpinion(
     .normalize("NFKC")
     .toLocaleLowerCase("en");
 
-  const opinion = await OpinionModel.create({
-    authorId: new Types.ObjectId(input.authorId),
-
-    content: {
-      text,
-    },
-
-    location: {
-      displayName,
-      normalizedName,
-      countryCode: location.countryCode,
-      region: location.region,
-      city: location.city,
-      osmType: location.osmType,
-      osmId: location.osmId,
-
-      geo: {
-        type: "Point",
-        coordinates: [
-          location.longitude,
-          location.latitude,
-        ],
-      },
-    },
-
-    status: "published",
-  });
-
-  return opinion;
+  return insertOpinion(input.authorId.toLowerCase(), text, location, displayName, normalizedName);
 }
 
 function encodeCursor(opinion: {
   createdAt: Date;
-  _id: Types.ObjectId;
+  _id: string;
 }): string {
   const cursor: FeedCursor = {
     createdAt: opinion.createdAt.toISOString(),
@@ -122,19 +93,13 @@ function decodeCursor(
       return null;
     }
 
-    if (!Types.ObjectId.isValid(candidate.id)) {
-      return null;
-    }
-
-    const id = new Types.ObjectId(candidate.id);
-
-    if (id.toString() !== candidate.id.toLowerCase()) {
+    if (!/^[0-9a-f]{24}$/i.test(candidate.id)) {
       return null;
     }
 
     return {
       createdAt: new Date(timestamp).toISOString(),
-      id: id.toString(),
+      id: candidate.id.toLowerCase(),
     };
   } catch {
     return null;
@@ -148,45 +113,12 @@ async function getFeed(options: FeedOptions) {
     throw new Error("INVALID_FEED_LIMIT");
   }
 
-  const filter: Record<string, unknown> = {
-    status: "published",
-  };
-
-  if (options.authorId) {
-    if (!Types.ObjectId.isValid(options.authorId)) {
-      throw new OpinionServiceError("INVALID_AUTHOR_ID");
-    }
-
-    filter.authorId = new Types.ObjectId(options.authorId);
+  if (options.authorId && !/^[0-9a-f]{24}$/i.test(options.authorId)) {
+    throw new OpinionServiceError("INVALID_AUTHOR_ID");
   }
-
-  if (options.cursor) {
-    const cursor = decodeCursor(options.cursor);
-
-    if (!cursor) {
-      throw new OpinionServiceError("INVALID_CURSOR");
-    }
-
-    const cursorDate = new Date(cursor.createdAt);
-    const cursorId = new Types.ObjectId(cursor.id);
-
-    filter.$or = [
-      { createdAt: { $lt: cursorDate } },
-      {
-        createdAt: cursorDate,
-        _id: { $lt: cursorId },
-      },
-    ];
-  }
-
-  const documents = await OpinionModel.find(filter)
-    .sort({ createdAt: -1, _id: -1 })
-    .limit(limit + 1)
-    .select(
-      "_id authorId content location status createdAt updatedAt",
-    )
-    .lean()
-    .exec();
+  const cursor = options.cursor ? decodeCursor(options.cursor) : null;
+  if (options.cursor && !cursor) throw new OpinionServiceError("INVALID_CURSOR");
+  const documents = await findPublished(limit + 1, options.authorId?.toLowerCase(), cursor ?? undefined);
 
   const hasMore = documents.length > limit;
   const items = documents.slice(0, limit);
@@ -224,7 +156,7 @@ async function getFeed(options: FeedOptions) {
 
 export function getPublicOpinionFeed(options: {
   limit: number;
-  cursor?: string;
+  cursor?: string | undefined;
 }) {
   return getFeed(options);
 }
@@ -232,7 +164,7 @@ export function getPublicOpinionFeed(options: {
 export function getMyOpinions(options: {
   authorId: string;
   limit: number;
-  cursor?: string;
+  cursor?: string | undefined;
 }) {
   return getFeed(options);
 }

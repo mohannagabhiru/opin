@@ -1,4 +1,3 @@
-
 import type { Request, Response } from "express";
 import {
   createOpinionSchema,
@@ -10,16 +9,10 @@ import {
   getPublicOpinionFeed,
 } from "../services/opinion.service";
 
-type AuthenticatedRequest = Request & {
-  user?: {
-    id?: string;
-    userId?: string;
-  };
-};
+import type { AuthenticatedRequest } from "../middleware/auth.middleware";
 
-function getUserId(req: Request): string | null {
-  const user = (req as AuthenticatedRequest).user;
-  return user?.userId ?? user?.id ?? null;
+function getUserId(req: AuthenticatedRequest): string | null {
+  return req.userId ?? null;
 }
 
 export async function createOpinionController(
