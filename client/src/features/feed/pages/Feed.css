@@ -70,6 +70,45 @@
   font-weight: 700;
 }
 
+.local-feed__composer {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+
+.local-feed__composer fieldset {
+  display: grid;
+  gap: .65rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.local-feed__composer textarea {
+  padding: .7rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  font: inherit;
+  resize: vertical;
+}
+
+.local-feed__composer button[type="submit"] {
+  justify-self: start;
+  padding: .6rem 1rem;
+  border: 0;
+  border-radius: .65rem;
+  background: var(--accent);
+  color: var(--bg);
+  cursor: pointer;
+}
+
+.local-feed__composer button:disabled {
+  cursor: default;
+  opacity: .6;
+}
+
 .local-feed__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

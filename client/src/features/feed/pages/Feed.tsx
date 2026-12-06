@@ -1,5 +1,9 @@
 ﻿import { useState } from "react";
 import "./Feed.css";
+import { useMutation } from "@tanstack/react-query";
+import { createOpinion } from "../api";
+import LocationAutocomplete from "../../locations/components/LocationAutocomplete";
+import type { LocationSelection } from "../../locations/api";
 
 interface MockOpinion {
   id: string;
@@ -70,6 +74,18 @@ const mockOpinions: MockOpinion[] = [
 ];
 
 export default function FeedPage() {
+  const [location, setLocation] = useState<LocationSelection | null>(null);
+  const [text, setText] = useState("");
+  const [formVersion, setFormVersion] = useState(0);
+  const post = useMutation({
+    mutationFn: () => createOpinion(text.trim(), location),
+    retry: false,
+    onSuccess: () => {
+      setText("");
+      setLocation(null);
+      setFormVersion(version => version + 1);
+    },
+  });
   const [likedOpinions, setLikedOpinions] = useState<string[]>([]);
 
   function toggleLike(id: string) {
@@ -87,6 +103,26 @@ export default function FeedPage() {
         <h1 id="local-feed-title">Your local pulse</h1>
         <p>Discover what people around you are thinking.</p>
       </header>
+
+      <form className="local-feed__composer" onSubmit={event => {
+        event.preventDefault();
+        if (text.trim() && !post.isPending) post.mutate();
+      }}>
+        <fieldset disabled={post.isPending}>
+          <label htmlFor="opinion-text">Your opinion</label>
+          <textarea id="opinion-text" rows={3} maxLength={5000} required value={text}
+            onChange={event => {
+              setText(event.target.value);
+              if (post.isSuccess || post.isError) post.reset();
+            }} />
+          <LocationAutocomplete key={formVersion} label="Location (optional)" value={location} onChange={setLocation} />
+          <button type="submit" disabled={!text.trim() || post.isPending}>
+            {post.isPending ? "Posting…" : "Post opinion"}
+          </button>
+        </fieldset>
+        {post.isError && <p role="alert">Couldn’t post your opinion. Your draft is saved here. Try again.</p>}
+        {post.isSuccess && <p role="status">Opinion posted.</p>}
+      </form>
 
       <section aria-labelledby="local-feed-discussions">
         <h2 id="local-feed-discussions">Neighborhood discussions</h2>
