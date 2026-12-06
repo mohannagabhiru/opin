@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { PoolClient } from "pg";
 import { pool } from "../config/database";
 import type { CreateOpinionInput } from "../validators/opinion.validator";
 
@@ -6,15 +7,16 @@ interface OpinionRow {
   id: string;
   author_id: string;
   content_text: string;
-  display_name: string;
-  normalized_name: string;
+  location_id: string | null;
+  display_name: string | null;
+  normalized_name: string | null;
   country_code: string | null;
   region: string | null;
   city: string | null;
-  osm_type: string;
-  osm_id: string;
-  longitude: number;
-  latitude: number;
+  osm_type: string | null;
+  osm_id: string | null;
+  longitude: number | null;
+  latitude: number | null;
   status: string;
   created_at: Date;
   updated_at: Date;
@@ -25,7 +27,8 @@ function toOpinion(row: OpinionRow) {
     _id: row.id,
     authorId: row.author_id,
     content: { text: row.content_text },
-    location: {
+    locationId: row.location_id,
+    location: row.display_name === null ? null : {
       displayName: row.display_name,
       normalizedName: row.normalized_name,
       countryCode: row.country_code ?? undefined,
@@ -41,14 +44,22 @@ function toOpinion(row: OpinionRow) {
   };
 }
 
-export async function insertOpinion(authorId: string, text: string, location: CreateOpinionInput["location"], displayName: string, normalizedName: string) {
-  const result = await pool.query<OpinionRow>(
+export async function insertOpinion(
+  client: PoolClient,
+  authorId: string,
+  text: string,
+  location: CreateOpinionInput["location"],
+  locationId: string | null,
+) {
+  const displayName = (location?.displayName ?? location?.name)?.trim().replace(/\s+/g, " ");
+  const normalizedName = displayName?.normalize("NFKC").toLocaleLowerCase("en");
+  const result = await client.query<OpinionRow>(
     `INSERT INTO opinions (id, author_id, content_text, display_name, normalized_name,
-       country_code, region, city, osm_type, osm_id, longitude, latitude)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+       country_code, region, city, osm_type, osm_id, longitude, latitude, location_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
     [randomBytes(12).toString("hex"), authorId, text, displayName, normalizedName,
-      location.countryCode, location.region, location.city, location.osmType, location.osmId,
-      location.longitude, location.latitude],
+      location?.countryCode, location?.region ?? location?.state, location?.city,
+      location?.osmType, location?.osmId, location?.longitude, location?.latitude, locationId],
   );
   return toOpinion(result.rows[0]!);
 }

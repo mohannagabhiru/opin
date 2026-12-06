@@ -45,16 +45,16 @@ export async function createOpinionController(
 
   try {
     const opinion = await createOpinion({
-  authorId: userId,
-  content: parsed.data.content,
-  location: parsed.data.location,
-});
+      authorId: userId,
+      ...parsed.data,
+    });
 
     res.status(201).json({
       opinion: {
         id: opinion._id.toString(),
         authorId: opinion.authorId.toString(),
         content: opinion.content,
+        locationId: opinion.locationId,
         location: opinion.location,
         status: opinion.status,
         createdAt: opinion.createdAt,

@@ -1,4 +1,6 @@
 import { findPublished, insertOpinion } from "../models/Opinion";
+import { pool } from "../config/database";
+import { upsertSelectedLocation } from "./location.persistence.service";
 import type { CreateOpinionInput } from "../validators/opinion.validator";
 
 interface FeedOptions {
@@ -36,16 +38,21 @@ export async function createOpinion(
     throw new Error("INVALID_OPINION_TEXT");
   }
 
-  const location = input.location;
-  const displayName = location.displayName
-    .trim()
-    .replace(/\s+/g, " ");
-
-  const normalizedName = displayName
-    .normalize("NFKC")
-    .toLocaleLowerCase("en");
-
-  return insertOpinion(input.authorId.toLowerCase(), text, location, displayName, normalizedName);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const locationId = input.location
+      ? await upsertSelectedLocation(input.location, client)
+      : null;
+    const opinion = await insertOpinion(client, input.authorId.toLowerCase(), text, input.location, locationId);
+    await client.query("COMMIT");
+    return opinion;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 function encodeCursor(opinion: {
@@ -133,7 +140,8 @@ async function getFeed(options: FeedOptions) {
         text: opinion.content.text,
       },
 
-      location: {
+      locationId: opinion.locationId,
+      location: opinion.location && {
         displayName: opinion.location.displayName,
         normalizedName: opinion.location.normalizedName,
         countryCode: opinion.location.countryCode,

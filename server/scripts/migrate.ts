@@ -7,6 +7,7 @@ async function migrate() {
     { version: 1, file: "migrations/001_initial.sql" },
     { version: 2, file: "migrations/002_locations.sql" },
     { version: 3, file: "migrations/003_location_geometry.sql" },
+    { version: 4, file: "migrations/004_opinion_location.sql" },
   ];
   const client = await pool.connect();
   try {
