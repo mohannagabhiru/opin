@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { GeocodingError } from "./geocoding";
-import type { Coordinates, GeocodedLocation, GeocodingProvider } from "./geocoding";
+import type { Coordinates, ForwardGeocodingOptions, GeocodedLocation, GeocodingProvider } from "./geocoding";
 
 const latitude = z.number().min(-90).max(90);
 const longitude = z.number().min(-180).max(180);
@@ -78,12 +78,15 @@ export class PhotonGeocodingService implements GeocodingProvider {
     private readonly fetcher: typeof fetch = fetch,
   ) {}
 
-  async forward(query: string): Promise<GeocodedLocation[]> {
+  async forward(query: string, options: ForwardGeocodingOptions = {}): Promise<GeocodedLocation[]> {
     const searchTerm = query.trim();
     if (!searchTerm) {
       throw new GeocodingError("INVALID_INPUT", "Enter a location to search.");
     }
-    return this.request("api", { q: searchTerm });
+    const params: Record<string, string> = { q: searchTerm };
+    if (options.countryCode) params.countrycode = options.countryCode;
+    if (options.limit !== undefined) params.limit = String(options.limit);
+    return this.request("api", params);
   }
 
   async reverse(coordinates: Coordinates): Promise<GeocodedLocation | null> {

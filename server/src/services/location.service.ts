@@ -1,31 +1,18 @@
-const NOMINATIM_URL =
-  "https://nominatim.openstreetmap.org/search";
+﻿import { pool } from "../config/database";
+import type { GeocodedLocation } from "./geocoding";
+import { PhotonGeocodingService } from "./photon.service";
+import type { LocationSearchInput } from "../validators/location.validator";
 
-interface NominatimAddress {
-  country_code?: string;
-  state?: string;
-  city?: string;
-  town?: string;
-  village?: string;
-  municipality?: string;
-  county?: string;
-}
-
-interface NominatimResult {
-  place_id: number;
-  osm_type: string;
-  osm_id: number;
-  display_name: string;
-  lat: string;
-  lon: string;
-  address?: NominatimAddress;
-}
+type SearchCandidate = Pick<GeocodedLocation,
+  "name" | "osmType" | "osmId" | "type" | "osmKey" | "osmValue" |
+  "latitude" | "longitude" | "countryCode" | "city" | "state" | "country"
+>;
 
 export interface LocationSearchResult {
   displayName: string;
   latitude: number;
   longitude: number;
-  countryCode?: string;
+  countryCode: string;
   region?: string;
   city?: string;
   osmType: string;
@@ -33,123 +20,83 @@ export interface LocationSearchResult {
   attribution: string;
 }
 
-const CACHE_TTL_MS = 20 * 60 * 1000;
-const MIN_REQUEST_INTERVAL_MS = 1100;
+const photon = new PhotonGeocodingService();
+const geographicTypes = [
+  "country", "state", "region", "province", "county", "district", "municipality",
+  "city", "town", "village", "hamlet", "suburb", "borough", "quarter",
+  "neighbourhood", "neighborhood", "locality",
+];
 
-const cache = new Map<
-  string,
-  {
-    expiresAt: number;
-    results: LocationSearchResult[];
-  }
->();
-
-let nextRequestTime = 0;
-let requestQueue: Promise<void> = Promise.resolve();
-
-function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function isGeographic(candidate: SearchCandidate): boolean {
+  const key = candidate.osmKey?.toLowerCase();
+  const value = candidate.osmValue?.toLowerCase() ?? "";
+  return geographicTypes.includes(candidate.type?.toLowerCase() ?? "")
+    || (key === "place" && geographicTypes.includes(value))
+    || (key === "boundary" && value === "administrative");
 }
 
-async function fetchWithRateLimit(
-  url: string,
-): Promise<Response> {
-  const task = requestQueue.then(async () => {
-    const now = Date.now();
-
-    if (now < nextRequestTime) {
-      await wait(nextRequestTime - now);
-    }
-
-    nextRequestTime =
-      Date.now() + MIN_REQUEST_INTERVAL_MS;
-
-    const response = await fetch(url, {
-      headers: {
-        "User-Agent": `${process.env.NOMINATIM_USER_AGENT} (${process.env.OPINION_PLATFORM_CONTACT})`,
-        "Accept-Language": "en",
-      },
-      signal: AbortSignal.timeout(8000),
-    });
-
-    return response;
-  });
-
-  // Keep the queue operational even if a request fails.
-  requestQueue = task.then(
-    () => undefined,
-    () => undefined,
-  );
-
-  return task;
+async function searchStoredLocations({ query, countryCode, limit }: LocationSearchInput) {
+  // Treat SQL pattern characters as literal parts of the user's search.
+  const literal = query.replace(/[!%_]/g, "!$&");
+  const result = await pool.query<SearchCandidate>(`
+    SELECT name, osm_type AS "osmType", osm_id::text AS "osmId",
+           type, osm_key AS "osmKey", osm_value AS "osmValue",
+           latitude, longitude, country_code AS "countryCode", city, state, country
+    FROM locations
+    WHERE upper(country_code) = $1 AND name ILIKE $2 ESCAPE '!'
+      AND (lower(type) = ANY($3) OR
+           (lower(osm_key) = 'place' AND lower(osm_value) = ANY($3)) OR
+           (lower(osm_key) = 'boundary' AND lower(osm_value) = 'administrative'))
+    ORDER BY lower(name) = lower($4) DESC, length(name), name, id
+    LIMIT $5
+  `, [countryCode, "%" + literal + "%", geographicTypes, query, limit]);
+  return result.rows;
 }
 
-export async function searchLocations(
-  query: string,
-): Promise<LocationSearchResult[]> {
-  const normalizedQuery = query.trim().replace(/\s+/g, " ");
+const osmTypes = new Map([
+  ["n", "node"], ["node", "node"], ["w", "way"], ["way", "way"],
+  ["r", "relation"], ["relation", "relation"],
+]);
 
-  const cached = cache.get(normalizedQuery);
+export async function searchLocations(input: LocationSearchInput): Promise<LocationSearchResult[]> {
+  const results = new Map<string, LocationSearchResult>();
 
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.results;
-  }
+  function addCandidates(candidates: SearchCandidate[]) {
+    for (const candidate of candidates) {
+      const osmType = osmTypes.get(candidate.osmType?.toLowerCase() ?? "");
+      if (!candidate.name || !osmType || !candidate.osmId || !isGeographic(candidate)) continue;
+      if (candidate.countryCode?.toUpperCase() !== input.countryCode) continue;
 
-  const params = new URLSearchParams({
-    format: "jsonv2",
-    q: normalizedQuery,
-    countrycodes: "in",
-    limit: "5",
-    addressdetails: "1",
-  });
+      const key = osmType + ":" + candidate.osmId;
+      if (results.has(key)) continue;
 
-  const response = await fetchWithRateLimit(
-    `${NOMINATIM_URL}?${params.toString()}`,
-  );
-
-  if (!response.ok) {
-    throw new Error("LOCATION_PROVIDER_UNAVAILABLE");
-  }
-
-  const data: NominatimResult[] = await response.json();
-
-  const results: LocationSearchResult[] = data
-    .map((item) => {
-      const latitude = Number(item.lat);
-      const longitude = Number(item.lon);
-      const address = item.address ?? {};
-
-      return {
-        displayName: item.display_name,
-        latitude,
-        longitude,
-        countryCode: address.country_code?.toUpperCase(),
-        region: address.state,
-        city:
-          address.city ??
-          address.town ??
-          address.village ??
-          address.municipality ??
-          address.county,
-        osmType: item.osm_type,
-        osmId: String(item.osm_id),
+      const parts = [candidate.name, candidate.city, candidate.state, candidate.country].filter(Boolean);
+      results.set(key, {
+        displayName: [...new Set(parts)].join(", "),
+        latitude: candidate.latitude,
+        longitude: candidate.longitude,
+        countryCode: input.countryCode,
+        ...(candidate.state && { region: candidate.state }),
+        ...(candidate.city && { city: candidate.city }),
+        osmType,
+        osmId: candidate.osmId,
         attribution: "© OpenStreetMap contributors",
-      };
-    })
-    .filter(
-      (item) =>
-        Number.isFinite(item.latitude) &&
-        Number.isFinite(item.longitude) &&
-        item.latitude >= -90 &&
-        item.latitude <= 90 &&
-        item.longitude >= -180 &&
-        item.longitude <= 180,
-    );
+      });
+      if (results.size === input.limit) break;
+    }
+  }
 
-  cache.set(normalizedQuery, {
-    results,
-    expiresAt: Date.now() + CACHE_TTL_MS,
-  });
-
-  return results;
+  addCandidates(await searchStoredLocations(input));
+  if (results.size < input.limit) {
+    try {
+      const candidates = await photon.forward(input.query, {
+        countryCode: input.countryCode,
+        limit: input.limit,
+      });
+      addCandidates(candidates);
+    } catch (error) {
+      if (!results.size) throw error;
+    }
+  }
+  return [...results.values()];
 }

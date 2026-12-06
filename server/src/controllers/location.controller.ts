@@ -21,7 +21,7 @@ export async function searchLocationsController(
   }
 
   try {
-    const locations = await searchLocations(parsed.data.q);
+    const locations = await searchLocations(parsed.data);
 
     res.status(200).json({
       locations,

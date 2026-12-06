@@ -21,8 +21,13 @@ export interface GeocodedLocation extends Coordinates {
   boundingBox: { west: number; south: number; east: number; north: number } | null;
 }
 
+export interface ForwardGeocodingOptions {
+  countryCode?: string;
+  limit?: number;
+}
+
 export interface GeocodingProvider {
-  forward(query: string): Promise<GeocodedLocation[]>;
+  forward(query: string, options?: ForwardGeocodingOptions): Promise<GeocodedLocation[]>;
   reverse(point: Coordinates): Promise<GeocodedLocation | null>;
 }
 
