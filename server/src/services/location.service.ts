@@ -2,6 +2,7 @@
 import type { GeocodedLocation } from "./geocoding";
 import { PhotonGeocodingService } from "./photon.service";
 import type { LocationSearchInput } from "../validators/location.validator";
+import { normalizeOsmType } from "../utils/osm";
 
 type SearchCandidate = Pick<GeocodedLocation,
   "name" | "osmType" | "osmId" | "type" | "osmKey" | "osmValue" |
@@ -53,17 +54,12 @@ async function searchStoredLocations({ query, countryCode, limit }: LocationSear
   return result.rows;
 }
 
-const osmTypes = new Map([
-  ["n", "node"], ["node", "node"], ["w", "way"], ["way", "way"],
-  ["r", "relation"], ["relation", "relation"],
-]);
-
 export async function searchLocations(input: LocationSearchInput): Promise<LocationSearchResult[]> {
   const results = new Map<string, LocationSearchResult>();
 
   function addCandidates(candidates: SearchCandidate[]) {
     for (const candidate of candidates) {
-      const osmType = osmTypes.get(candidate.osmType?.toLowerCase() ?? "");
+      const osmType = normalizeOsmType(candidate.osmType);
       if (!candidate.name || !osmType || !candidate.osmId || !isGeographic(candidate)) continue;
       if (candidate.countryCode?.toUpperCase() !== input.countryCode) continue;
 
