@@ -3,16 +3,21 @@ import { readFile } from "node:fs/promises";
 import { pool } from "../src/config/database";
 
 async function migrate() {
-  const sql = await readFile("migrations/001_initial.sql", "utf8");
+  const migrations = [
+    { version: 1, file: "migrations/001_initial.sql" },
+    { version: 2, file: "migrations/002_locations.sql" },
+  ];
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(76129341)");
     await client.query("CREATE TABLE IF NOT EXISTS opin_migrations (version integer PRIMARY KEY)");
-    const applied = await client.query("SELECT version FROM opin_migrations WHERE version = 1");
-    if (!applied.rowCount) {
+    for (const { version, file } of migrations) {
+      const applied = await client.query("SELECT version FROM opin_migrations WHERE version = $1", [version]);
+      if (applied.rowCount) continue;
+      const sql = await readFile(file, "utf8");
       await client.query(sql);
-      await client.query("INSERT INTO opin_migrations VALUES (1)");
+      await client.query("INSERT INTO opin_migrations (version) VALUES ($1)", [version]);
     }
     await client.query("COMMIT");
   } catch (error) {
