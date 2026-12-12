@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "../services/api";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout } from "../features/auth/api";
 import { AUTH_QUERY_KEY } from "../features/auth/hooks/useAuth";
@@ -8,6 +8,8 @@ import "./AppLayout.css";
 
 export default function AppLayout() {
   const navigate = useNavigate();
+  const { hash } = useLocation();
+  const composing = hash === "#opinion-text";
   const queryClient = useQueryClient();
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
@@ -59,7 +61,8 @@ export default function AppLayout() {
     <>
       <header className="app-header">
         <nav aria-label="Main navigation">
-          <NavLink to="/feed">Feed</NavLink>
+          <Link to="/feed" aria-current={composing ? undefined : "page"}>Feed</Link>
+          <a href="#opinion-text" aria-current={composing ? "location" : undefined}>Create opinion</a>
         </nav>
           <button onClick={handleLogout} disabled={loggingOut}>
             {loggingOut ? "Logging out..." : "Logout"}

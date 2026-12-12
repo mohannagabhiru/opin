@@ -9,6 +9,7 @@ export default function FeedPage() {
   const [location, setLocation] = useState<LocationSelection | null>(null);
   const [text, setText] = useState("");
   const [formVersion, setFormVersion] = useState(0);
+  const [selectedTab, setSelectedTab] = useState("Public");
   const feed = useQuery({ queryKey: ["opinionFeed"], queryFn: getOpinionFeed });
   const post = useMutation({
     mutationFn: () => createOpinion(text.trim(), location),
@@ -52,6 +53,15 @@ export default function FeedPage() {
         {post.isError && <p role="alert">Couldn’t post your opinion. Your draft is saved here. Try again.</p>}
         {post.isSuccess && <p role="status">Opinion posted.</p>}
       </form>
+
+      <div className="local-feed__tabs" role="group" aria-label="Feed views">
+        {["Rooms", "Public", "By me"].map(tab => (
+          <button key={tab} type="button" aria-pressed={selectedTab === tab}
+            onClick={() => setSelectedTab(tab)}>
+            {tab}
+          </button>
+        ))}
+      </div>
 
       <section aria-labelledby="local-feed-discussions">
         <h2 id="local-feed-discussions">Neighborhood discussions</h2>

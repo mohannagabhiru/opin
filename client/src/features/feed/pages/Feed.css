@@ -231,6 +231,26 @@
   }
 }
 
+.local-feed__tabs {
+  display: flex;
+  margin-block: 1rem;
+}
+
+.local-feed__tabs button {
+  padding: 0.5rem 0.4rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.local-feed__tabs button[aria-pressed="true"] {
+  text-shadow: -0.25px 0 currentColor, 0.25px 0 currentColor;
+  background: #f5f3ff;
+  color: #4338ca;
+}
+
 @media (prefers-color-scheme: dark) {
   .local-feed {
     --ink: #edf7ef;
