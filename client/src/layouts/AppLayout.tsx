@@ -1,14 +1,43 @@
-import { useState } from "react";
-import { Link, Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { apiFetch } from "../services/api";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout } from "../features/auth/api";
 import { AUTH_QUERY_KEY } from "../features/auth/hooks/useAuth";
+import "./AppLayout.css";
 
 export default function AppLayout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
+  const [location, setLocation] = useState("Finding your location…");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    if (!navigator.geolocation) {
+      setLocation("Location unavailable");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      if (signal.aborted) return;
+      const latitude = Number(coords.latitude.toFixed(2));
+      const longitude = Number(coords.longitude.toFixed(2));
+      const fallback = `${latitude}°, ${longitude}°`;
+      try {
+        const place = await apiFetch<{ label: string | null }>("/locations/reverse", {
+          method: "POST", body: JSON.stringify({ latitude, longitude }), signal,
+        });
+        if (!signal.aborted) setLocation(place.label || fallback);
+      } catch {
+        if (!signal.aborted) setLocation(fallback);
+      }
+    }, error => {
+      if (!signal.aborted) setLocation(error.code === 1 ? "Location access off" : "Location unavailable");
+    }, { timeout: 10000, maximumAge: 300000 });
+    return () => controller.abort();
+  }, []);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -28,18 +57,25 @@ export default function AppLayout() {
 
   return (
     <>
-      <header>
-        <nav>
-          <Link to="/feed">Feed</Link>{" "}
-          <Link to="/nearby">Nearby</Link>{" "}
-          <Link to="/create">Create opinion</Link>{" "}
-          <Link to="/profile">Profile</Link>{" "}
+      <header className="app-header">
+        <nav aria-label="Main navigation">
+          <NavLink to="/feed">Feed</NavLink>
+        </nav>
           <button onClick={handleLogout} disabled={loggingOut}>
             {loggingOut ? "Logging out..." : "Logout"}
           </button>
-        </nav>
         {error && <p role="alert">{error}</p>}
       </header>
+      <div className="location-bar">
+        <span className="location-bar__place" role="status">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6D28D9" strokeWidth="2">
+            <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" />
+            <circle cx="12" cy="10" r="2.5" />
+          </svg>
+          {location}
+        </span>
+        <a className="location-bar__create" href="#opinion-text">+ Create opinion</a>
+      </div>
 
       <main>
         <Outlet />

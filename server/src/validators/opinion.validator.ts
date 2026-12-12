@@ -19,7 +19,7 @@ export const createOpinionSchema = z
 
 export const opinionFeedSchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
-  cursor: z.string().max(500).optional(),
+  cursor: z.string().min(1).max(500).regex(/^[A-Za-z0-9_-]+$/).optional(),
 });
 
 export type CreateOpinionInput = z.infer<

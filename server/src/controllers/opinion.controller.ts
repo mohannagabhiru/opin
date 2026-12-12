@@ -7,6 +7,7 @@ import {
   createOpinion,
   getMyOpinions,
   getPublicOpinionFeed,
+  OpinionServiceError,
 } from "../services/opinion.service";
 
 import type { AuthenticatedRequest } from "../middleware/auth.middleware";
@@ -116,7 +117,11 @@ export async function getOpinionFeedController(
   try {
     const feed = await getPublicOpinionFeed(parsed.data);
     res.status(200).json(feed);
-  } catch {
+  } catch (error) {
+    if (error instanceof OpinionServiceError && error.code === "INVALID_CURSOR") {
+      res.status(400).json({ error: { code: error.code, message: "Invalid pagination cursor." } });
+      return;
+    }
     res.status(500).json({
       error: {
         code: "FEED_FETCH_FAILED",
@@ -161,7 +166,11 @@ export async function getMyOpinionsController(
     });
 
     res.status(200).json(feed);
-  } catch {
+  } catch (error) {
+    if (error instanceof OpinionServiceError && error.code === "INVALID_CURSOR") {
+      res.status(400).json({ error: { code: error.code, message: "Invalid pagination cursor." } });
+      return;
+    }
     res.status(500).json({
       error: {
         code: "MY_OPINIONS_FETCH_FAILED",

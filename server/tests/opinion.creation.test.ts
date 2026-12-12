@@ -50,6 +50,17 @@ test("opinion creation links optional selections atomically and preserves legacy
         assert.equal(feed.items.find(item => item.id === plain._id)?.location, null);
         assert.equal(feed.items.find(item => item.content.text === "old")?.location?.displayName, "Legacy");
       }
+
+      await pool.query("UPDATE opinions SET created_at = '2026-01-01T00:00:00Z'");
+      const firstPage = await getPublicOpinionFeed({ limit: 2 });
+      assert.ok(firstPage.pagination.hasMore);
+      assert.ok(firstPage.pagination.nextCursor);
+      assert.equal(firstPage.pagination.nextCursor, firstPage.nextCursor);
+      const lastPage = await getPublicOpinionFeed({ limit: 2, cursor: firstPage.pagination.nextCursor });
+      assert.deepEqual(lastPage.pagination, { limit: 2, hasMore: false, nextCursor: null });
+      const items = [...firstPage.items, ...lastPage.items];
+      assert.ok(items.every(item => item.username === "a"));
+      assert.deepEqual(items.map(item => item.id), [plain._id, first._id, second._id, "b".repeat(24)].sort().reverse());
     } finally {
       await pool.end();
       await admin.query("DROP DATABASE " + databaseName);

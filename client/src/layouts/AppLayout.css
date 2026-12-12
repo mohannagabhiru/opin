@@ -1,0 +1,97 @@
+.location-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: #f5f3ff;
+  color: #334155;
+}
+
+.location-bar__place {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.location-bar__place svg {
+  flex-shrink: 0;
+}
+
+.location-bar__create {
+  padding: 0.5rem 0.85rem;
+  background: #4338ca;
+  color: white;
+  border-radius: 0.5rem;
+  text-decoration: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.location-bar__create:hover {
+  background: #3730a3;
+}
+
+#opinion-text {
+  scroll-margin-top: 5rem;
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-header nav {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1rem;
+}
+
+.app-header nav a {
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.app-header nav a[aria-current="page"] {
+  color: #000;
+  font-weight: 700;
+}
+
+.app-header button {
+  justify-self: end;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.app-header button:enabled {
+  cursor: pointer;
+}
+
+.app-header [role="alert"] {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 40rem) {
+  .app-header {
+    grid-template-columns: 1fr auto;
+  }
+
+  .app-header nav {
+    grid-column: 1;
+  }
+}

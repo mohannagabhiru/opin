@@ -22,9 +22,9 @@ interface OpinionRow {
   updated_at: Date;
 }
 
-function toOpinion(row: OpinionRow) {
+function toFeedItem(row: OpinionRow) {
   return {
-    _id: row.id,
+    id: row.id,
     authorId: row.author_id,
     content: { text: row.content_text },
     locationId: row.location_id,
@@ -34,8 +34,6 @@ function toOpinion(row: OpinionRow) {
       countryCode: row.country_code ?? undefined,
       region: row.region ?? undefined,
       city: row.city ?? undefined,
-      osmType: row.osm_type,
-      osmId: row.osm_id,
       geo: { type: "Point", coordinates: [row.longitude, row.latitude] },
     },
     status: row.status,
@@ -61,20 +59,31 @@ export async function insertOpinion(
       location?.countryCode, location?.region ?? location?.state, location?.city,
       location?.osmType, location?.osmId, location?.longitude, location?.latitude, locationId],
   );
-  return toOpinion(result.rows[0]!);
+  const row = result.rows[0]!;
+  const { id, location: snapshot, ...opinion } = toFeedItem(row);
+  return {
+    ...opinion,
+    _id: id,
+    location: snapshot && { ...snapshot, osmType: row.osm_type, osmId: row.osm_id },
+  };
 }
 
 export async function findPublished(limit: number, authorId?: string, cursor?: { createdAt: string; id: string }) {
   const params: (string | number)[] = [limit];
-  let sql = "SELECT * FROM opinions WHERE status = 'published'";
+  let sql = `SELECT o.*, u.username
+    FROM opinions AS o
+    JOIN users AS u ON u.id = o.author_id
+    WHERE o.status = 'published'`;
   if (authorId) {
     params.push(authorId);
-    sql += ` AND author_id = $${params.length}`;
+    sql += ` AND o.author_id = $${params.length}`;
   }
   if (cursor) {
     params.push(cursor.createdAt, cursor.id);
-    sql += ` AND (created_at, id) < ($${params.length - 1}, $${params.length})`;
+    sql += ` AND (o.created_at, o.id) < ($${params.length - 1}, $${params.length})`;
   }
-  const result = await pool.query<OpinionRow>(sql + " ORDER BY created_at DESC, id DESC LIMIT $1", params);
-  return result.rows.map(toOpinion);
+  const result = await pool.query<OpinionRow & { username: string }>(
+    sql + " ORDER BY o.created_at DESC, o.id DESC LIMIT $1", params,
+  );
+  return result.rows.map(row => ({ ...toFeedItem(row), username: row.username }));
 }

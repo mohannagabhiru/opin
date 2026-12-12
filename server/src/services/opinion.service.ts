@@ -1,11 +1,9 @@
 import { findPublished, insertOpinion } from "../models/Opinion";
 import { pool } from "../config/database";
 import { upsertSelectedLocation } from "./location.persistence.service";
-import type { CreateOpinionInput } from "../validators/opinion.validator";
+import type { CreateOpinionInput, OpinionFeedInput } from "../validators/opinion.validator";
 
-interface FeedOptions {
-  limit: number;
-  cursor?: string | undefined;
+interface FeedOptions extends OpinionFeedInput {
   authorId?: string;
 }
 
@@ -57,11 +55,11 @@ export async function createOpinion(
 
 function encodeCursor(opinion: {
   createdAt: Date;
-  _id: string;
+  id: string;
 }): string {
   const cursor: FeedCursor = {
     createdAt: opinion.createdAt.toISOString(),
-    id: opinion._id.toString(),
+    id: opinion.id,
   };
 
   return Buffer.from(
@@ -130,49 +128,19 @@ async function getFeed(options: FeedOptions) {
   const hasMore = documents.length > limit;
   const items = documents.slice(0, limit);
   const lastItem = items.at(-1);
+  const nextCursor = hasMore && lastItem ? encodeCursor(lastItem) : null;
 
   return {
-    items: items.map((opinion) => ({
-      id: opinion._id.toString(),
-      authorId: opinion.authorId.toString(),
-
-      content: {
-        text: opinion.content.text,
-      },
-
-      locationId: opinion.locationId,
-      location: opinion.location && {
-        displayName: opinion.location.displayName,
-        normalizedName: opinion.location.normalizedName,
-        countryCode: opinion.location.countryCode,
-        region: opinion.location.region,
-        city: opinion.location.city,
-        geo: opinion.location.geo,
-      },
-
-      status: opinion.status,
-      createdAt: opinion.createdAt,
-      updatedAt: opinion.updatedAt,
-    })),
-
-    nextCursor:
-      hasMore && lastItem
-        ? encodeCursor(lastItem)
-        : null,
+    items,
+    nextCursor,
+    pagination: { limit, hasMore, nextCursor },
   };
 }
 
-export function getPublicOpinionFeed(options: {
-  limit: number;
-  cursor?: string | undefined;
-}) {
+export function getPublicOpinionFeed(options: OpinionFeedInput) {
   return getFeed(options);
 }
 
-export function getMyOpinions(options: {
-  authorId: string;
-  limit: number;
-  cursor?: string | undefined;
-}) {
+export function getMyOpinions(options: OpinionFeedInput & { authorId: string }) {
   return getFeed(options);
 }
