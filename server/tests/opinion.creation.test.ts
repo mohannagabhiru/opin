@@ -26,7 +26,9 @@ test("opinion creation links optional selections atomically and preserves legacy
       await pool.query(`INSERT INTO opinions (id, author_id, content_text, display_name, normalized_name,
         osm_type, osm_id, longitude, latitude) VALUES ($1,$2,'old','Legacy','legacy','node','8',0,0)`,
         ["b".repeat(24), authorId]);
-      await pool.query(await readFile("migrations/004_opinion_location.sql", "utf8"));
+      for (const file of ["004_opinion_location.sql", "005_rooms.sql", "006_room_members.sql", "007_opinion_rooms.sql"]) {
+        await pool.query(await readFile("migrations/" + file, "utf8"));
+      }
 
       const content = { text: " hello " };
       const submit = (body: unknown, author = authorId) =>
@@ -52,6 +54,12 @@ test("opinion creation links optional selections atomically and preserves legacy
       }
 
       await pool.query("UPDATE opinions SET created_at = '2026-01-01T00:00:00Z'");
+      const room = await pool.query("INSERT INTO rooms (owner_id, name, visibility) VALUES ($1, 'Local', 'private') RETURNING id", [authorId]);
+      await pool.query("INSERT INTO opinions (id, author_id, content_text, room_id) VALUES ($1, $2, 'Room only', $3)",
+        ["d".repeat(24), authorId, room.rows[0].id]);
+      await assert.rejects(pool.query("DELETE FROM rooms WHERE id = $1", [room.rows[0].id]), {
+        constraint: "opinions_room_id_fkey",
+      });
       const firstPage = await getPublicOpinionFeed({ limit: 2 });
       assert.ok(firstPage.pagination.hasMore);
       assert.ok(firstPage.pagination.nextCursor);

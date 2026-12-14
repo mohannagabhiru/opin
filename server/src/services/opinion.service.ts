@@ -32,7 +32,7 @@ export async function createOpinion(
 
   const text = input.content.text.trim();
 
-  if (!text || text.length > 5000) {
+  if (!text || text.length > 200) {
     throw new Error("INVALID_OPINION_TEXT");
   }
 

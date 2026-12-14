@@ -10,6 +10,7 @@ async function migrate() {
     { version: 4, file: "migrations/004_opinion_location.sql" },
     { version: 5, file: "migrations/005_rooms.sql" },
     { version: 6, file: "migrations/006_room_members.sql" },
+    { version: 7, file: "migrations/007_opinion_rooms.sql" },
   ];
   const client = await pool.connect();
   try {

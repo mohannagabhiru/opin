@@ -77,6 +77,8 @@ export async function findPublished(limit: number, authorId?: string, cursor?: {
   if (authorId) {
     params.push(authorId);
     sql += ` AND o.author_id = $${params.length}`;
+  } else {
+    sql += " AND o.room_id IS NULL";
   }
   if (cursor) {
     params.push(cursor.createdAt, cursor.id);
