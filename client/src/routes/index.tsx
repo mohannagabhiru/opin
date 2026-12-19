@@ -10,6 +10,7 @@ import GuestRoute from "../features/auth/components/GuestRoute";
 import LoginPage from "../features/auth/pages/LoginPage";
 import RegisterPage from "../features/auth/pages/RegisterPage";
 import FeedPage from "../features/feed/pages/Feed";
+import RoomPage from "../features/rooms/pages/RoomPage";
 
 export const router = createBrowserRouter([
   {
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
           path: "feed",
           element: <FeedPage />,
         },
+        { path: "room", element: <RoomPage /> },
       ],
     },
   ],

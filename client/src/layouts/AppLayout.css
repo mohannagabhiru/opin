@@ -52,6 +52,7 @@
 }
 
 .app-header nav {
+  align-items: center;
   grid-column: 2;
   display: flex;
   flex-wrap: wrap;

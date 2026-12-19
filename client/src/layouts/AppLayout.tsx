@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiFetch } from "../services/api";
-import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout } from "../features/auth/api";
 import { AUTH_QUERY_KEY } from "../features/auth/hooks/useAuth";
@@ -8,8 +8,9 @@ import "./AppLayout.css";
 
 export default function AppLayout() {
   const navigate = useNavigate();
-  const { hash } = useLocation();
-  const composing = hash === "#opinion-text";
+  const { pathname, hash } = useLocation();
+  const onFeed = pathname.replace(/\/$/, "") === "/feed";
+  const composing = onFeed && hash === "#opinion-text";
   const queryClient = useQueryClient();
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
@@ -61,8 +62,9 @@ export default function AppLayout() {
     <>
       <header className="app-header">
         <nav aria-label="Main navigation">
-          <Link to="/feed" aria-current={composing ? undefined : "page"}>Feed</Link>
-          <a href="#opinion-text" aria-current={composing ? "location" : undefined}>Create opinion</a>
+          <Link to="/feed" aria-current={onFeed && !composing ? "page" : undefined}>Feed</Link>
+          <a href="/feed#opinion-text" aria-current={composing ? "location" : undefined}>Create opinion</a>
+          <NavLink to="/room">Create room</NavLink>
         </nav>
           <button onClick={handleLogout} disabled={loggingOut}>
             {loggingOut ? "Logging out..." : "Logout"}
@@ -77,7 +79,7 @@ export default function AppLayout() {
           </svg>
           {location}
         </span>
-        <a className="location-bar__create" href="#opinion-text">+ Create opinion</a>
+        <a className="location-bar__create" href="/feed#opinion-text">+ Create opinion</a>
       </div>
 
       <main>
