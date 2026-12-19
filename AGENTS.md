@@ -15,6 +15,18 @@ These instructions apply throughout the repository. This platform lets users pub
 - Use plural snake_case table names, snake_case columns, descriptive foreign keys such as `author_id`, and index names that identify their table and purpose.
 - Keep changes within the requested feature. Preserve existing API shapes, status codes, optional fields and cursor behavior unless the task explicitly changes them. Reuse established utilities before introducing dependencies or shared abstractions.
 
+## CSS Guidelines
+
+- Prefer conventional, widely used CSS patterns with a focus on readability, simplicity and maintainability.
+- Use Flexbox, Grid, standard sizing properties, consistent spacing and media queries for responsive layouts.
+- Prefer `rem`, `px` and `%` units where appropriate.
+- Avoid unnecessary use of `clamp()`, `min()`, `max()`, complex `calc()`, dynamic viewport units, advanced selectors and complex nesting.
+- Reuse existing CSS variables, components and styling conventions.
+- Avoid excessive specificity, `!important`, unnecessary positioning and visual effects.
+- Ensure responsive layouts, accessibility and consistent styling.
+- Use advanced CSS features only when they provide a clear benefit over simpler alternatives.
+- Do not overengineer styling or introduce new styling dependencies without justification.
+
 ## Authentication and data handling
 
 - Apply `requireAuth` to protected routes. Derive the acting user's ID from the verified session. Validate untrusted input at the HTTP boundary and enforce resource-level permissions on the server for reads and writes.
