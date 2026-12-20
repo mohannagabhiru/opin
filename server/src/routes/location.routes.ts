@@ -2,11 +2,10 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { searchLocationsController } from "../controllers/location.controller";
-import { PhotonGeocodingService } from "../services/photon.service";
+import { resolveCurrentPlace } from "../services/location.service";
 import { z } from "zod";
 
 const router = Router();
-const photon = new PhotonGeocodingService();
 const coordinates = z.object({
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
@@ -38,9 +37,7 @@ router.post("/reverse", locationSearchLimiter, async (req, res) => {
     return;
   }
   try {
-    const place = await photon.reverse(point.data);
-    const area = place?.city ?? place?.locality ?? place?.district ?? place?.county;
-    res.json({ label: [area, place?.state].filter(Boolean).join(", ") || place?.country || null });
+    res.json(await resolveCurrentPlace(point.data));
   } catch {
     res.status(502).json({ message: "Location lookup unavailable." });
   }

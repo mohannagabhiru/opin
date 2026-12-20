@@ -3,6 +3,7 @@ import type { GeocodedLocation } from "./geocoding";
 import { PhotonGeocodingService } from "./photon.service";
 import type { LocationSearchInput } from "../validators/location.validator";
 import { normalizeOsmType } from "../utils/osm";
+import { selectedLocationSchema } from "../validators/location.validator";
 
 type SearchCandidate = Pick<GeocodedLocation,
   "name" | "osmType" | "osmId" | "type" | "osmKey" | "osmValue" |
@@ -34,6 +35,36 @@ function isGeographic(candidate: SearchCandidate): boolean {
   return geographicTypes.includes(candidate.type?.toLowerCase() ?? "")
     || (key === "place" && geographicTypes.includes(value))
     || (key === "boundary" && value === "administrative");
+}
+
+export async function resolveCurrentPlace(coordinates: { latitude: number; longitude: number }) {
+  const place = await photon.reverse(coordinates);
+  const area = place?.city ?? place?.locality ?? place?.district ?? place?.county;
+  const label = [area, place?.state].filter(Boolean).join(", ") || place?.country || null;
+  const name = area ?? place?.state ?? place?.country;
+  if (!place || !name || !place.countryCode) return { label, location: null };
+
+  // A reverse result can identify a building inside the city shown in the header.
+  // Save only a geographic feature matching the displayed area.
+  function matchesArea(candidate: SearchCandidate) {
+    return isGeographic(candidate) && candidate.name === name
+      && candidate.countryCode === place?.countryCode
+      && (!place?.state || candidate.state === place.state || candidate.name === place.state);
+  }
+  let match = matchesArea(place) ? place : undefined;
+  if (!match) {
+    try {
+      const candidates = await photon.forward(label ?? name, { countryCode: place.countryCode, limit: 5 });
+      const matches = candidates.filter(matchesArea);
+      if (matches.length === 1) match = matches[0];
+    } catch {
+      return { label, location: null };
+    }
+  }
+  const selected = selectedLocationSchema.safeParse(match && {
+    ...match, displayName: label,
+  });
+  return { label, location: selected.success ? selected.data : null };
 }
 
 async function searchStoredLocations({ query, countryCode, limit }: LocationSearchInput) {

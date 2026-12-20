@@ -1,10 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
+import { useOutletContext } from "react-router-dom";
+import type { CurrentLocation } from "../../locations/api";
 import { ApiError } from "../../../services/api";
 import { createRoom } from "../api";
 import "./RoomPage.css";
 
 export default function RoomPage() {
   const creation = useMutation({ mutationFn: createRoom, retry: false });
+  const current = useOutletContext<CurrentLocation>();
 
   return (
     <section className="room-form" aria-labelledby="room-title">
@@ -13,7 +16,7 @@ export default function RoomPage() {
         onChange={() => creation.reset()}
         onSubmit={(event) => {
           event.preventDefault();
-          if (creation.isPending) return;
+          if (creation.isPending || current.pending) return;
           const form = event.currentTarget;
           const fields = new FormData(form);
           const visibility = fields.get("visibility");
@@ -22,6 +25,7 @@ export default function RoomPage() {
             name: String(fields.get("name") ?? "").trim(),
             description: String(fields.get("description") ?? "").trim() || undefined,
             visibility,
+            location: current.location ?? undefined,
           }, { onSuccess: () => form.reset() });
         }}
       >
@@ -40,7 +44,9 @@ export default function RoomPage() {
             <label><input type="radio" name="visibility" value="public" /> Public</label>
           </div>
         </fieldset>
-        <button className="room-form__submit" type="submit" disabled={creation.isPending}>
+        <p role="status">{current.pending ? "Finding your location…" : current.location
+          ? `Room location: ${current.label}` : "Location unavailable. You can create this room without a location."}</p>
+        <button className="room-form__submit" type="submit" disabled={creation.isPending || current.pending}>
           {creation.isPending ? "Creating…" : "Create"}
         </button>
         <div role="status">{creation.isSuccess && `Created room “${creation.data.room.name}”.`}</div>

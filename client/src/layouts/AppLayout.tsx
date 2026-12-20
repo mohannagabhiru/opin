@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { apiFetch } from "../services/api";
+import { reverseLocation, type CurrentLocation } from "../features/locations/api";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout } from "../features/auth/api";
@@ -14,13 +14,16 @@ export default function AppLayout() {
   const queryClient = useQueryClient();
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
-  const [location, setLocation] = useState("Finding your location…");
+  const [location, setLocation] = useState<CurrentLocation>(() => ({
+    pending: Boolean(navigator.geolocation),
+    label: navigator.geolocation ? "Finding your location…" : "Location unavailable",
+    location: null,
+  }));
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     if (!navigator.geolocation) {
-      setLocation("Location unavailable");
       return;
     }
     navigator.geolocation.getCurrentPosition(async ({ coords }) => {
@@ -29,15 +32,15 @@ export default function AppLayout() {
       const longitude = Number(coords.longitude.toFixed(2));
       const fallback = `${latitude}°, ${longitude}°`;
       try {
-        const place = await apiFetch<{ label: string | null }>("/locations/reverse", {
-          method: "POST", body: JSON.stringify({ latitude, longitude }), signal,
-        });
-        if (!signal.aborted) setLocation(place.label || fallback);
+        const place = await reverseLocation(latitude, longitude, AbortSignal.any([signal, AbortSignal.timeout(15000)]));
+        if (!signal.aborted) setLocation({ label: place.label || fallback, location: place.location ?? null, pending: false });
       } catch {
-        if (!signal.aborted) setLocation(fallback);
+        if (!signal.aborted) setLocation({ label: fallback, location: null, pending: false });
       }
     }, error => {
-      if (!signal.aborted) setLocation(error.code === 1 ? "Location access off" : "Location unavailable");
+      if (!signal.aborted) setLocation({
+        label: error.code === 1 ? "Location access off" : "Location unavailable", location: null, pending: false,
+      });
     }, { timeout: 10000, maximumAge: 300000 });
     return () => controller.abort();
   }, []);
@@ -77,13 +80,13 @@ export default function AppLayout() {
             <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" />
             <circle cx="12" cy="10" r="2.5" />
           </svg>
-          {location}
+          {location.label}
         </span>
         <a className="location-bar__create" href="/feed#opinion-text">+ Create opinion</a>
       </div>
 
       <main>
-        <Outlet />
+        <Outlet context={location} />
       </main>
     </>
   );
