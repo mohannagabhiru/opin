@@ -2,12 +2,21 @@
 
 These instructions apply throughout the repository. This platform lets users publish opinions with an optional location. PostgreSQL with PostGIS is the application database. MongoDB tooling supports legacy imports.
 
+## Development Workflow
+
+- Present a concise implementation plan before every enhancement or refactoring.
+- Outline affected files, proposed changes and potential risks.
+- Break complex enhancements into small, testable steps.
+- Prioritize simplicity, readability and maintainability.
+- Wait for explicit approval before implementing or deviating significantly from the approved plan.
+
 ## Project structure
 
 - Keep React and TypeScript feature code under `client/src/features/<feature>/`. Use the feature's `api.ts` for request and response types and calls through the shared client in `client/src/services/api.ts`. Use TanStack Query for server state. Keep navigation in `client/src/routes/` and shared layouts in `client/src/layouts/`.
 - Mount Express routers in `server/src/app.ts`. Under `server/src/`, keep endpoint paths and middleware ordering in `routes/`. Controllers in `controllers/` validate HTTP input with the feature's Zod schema from `validators/`, call the service, and map results and expected failures to the documented HTTP status and response shape.
 - Keep business rules and transaction boundaries in `services/`. A feature service may query the database directly using the pool from `server/src/config/database.ts`. Reuse existing persistence code. Introduce a model or persistence helper when multiple operations share queries or row mapping.
 - Keep numbered SQL migrations in `server/migrations/`, database tooling in `server/scripts/`, and backend tests in `server/tests/`.
+- Prefer familiar, widely used JavaScript and TypeScript patterns.
 
 ## Naming and scope
 
