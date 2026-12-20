@@ -1,36 +1,58 @@
-import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { ApiError } from "../../../services/api";
+import { createRoom } from "../api";
 import "./RoomPage.css";
 
 export default function RoomPage() {
-  const [submitted, setSubmitted] = useState(false);
+  const creation = useMutation({ mutationFn: createRoom, retry: false });
 
   return (
     <section className="room-form" aria-labelledby="room-title">
       <h1 id="room-title">Room</h1>
       <form
-        onChange={() => setSubmitted(false)}
+        onChange={() => creation.reset()}
         onSubmit={(event) => {
           event.preventDefault();
-          setSubmitted(true);
+          if (creation.isPending) return;
+          const form = event.currentTarget;
+          const fields = new FormData(form);
+          const visibility = fields.get("visibility");
+          if (visibility !== "private" && visibility !== "public") return;
+          creation.mutate({
+            name: String(fields.get("name") ?? "").trim(),
+            description: String(fields.get("description") ?? "").trim() || undefined,
+            visibility,
+          }, { onSuccess: () => form.reset() });
         }}
       >
         <label className="room-form__field">
           Room name
-          <input name="name" required pattern={".*\\S.*"} title="Enter a room name with at least one non-space character." />
+          <input name="name" disabled={creation.isPending} required pattern={".*\\S.*"} title="Enter a room name with at least one non-space character." />
         </label>
         <label className="room-form__field">
           Description (optional)
-          <textarea name="description" rows={4} />
+          <textarea name="description" rows={4} disabled={creation.isPending} />
         </label>
-        <fieldset className="room-form__visibility">
+        <fieldset className="room-form__visibility" disabled={creation.isPending}>
           <legend>Visibility</legend>
           <div className="room-form__toggle">
             <label><input type="radio" name="visibility" value="private" defaultChecked /> Private</label>
             <label><input type="radio" name="visibility" value="public" /> Public</label>
           </div>
         </fieldset>
-        <button className="room-form__submit" type="submit">Create</button>
-        <div role="status">{submitted && "Form validated. Room creation is not connected yet."}</div>
+        <button className="room-form__submit" type="submit" disabled={creation.isPending}>
+          {creation.isPending ? "Creating…" : "Create"}
+        </button>
+        <div role="status">{creation.isSuccess && `Created room “${creation.data.room.name}”.`}</div>
+        {creation.isError && (
+          <div role="alert">
+            {creation.error instanceof ApiError && creation.error.status === 401
+              ? "Sign in to create a room."
+              : creation.error instanceof ApiError && creation.error.status === 400
+                ? creation.error.message
+                : "Unable to create the room. Please try again."}
+          </div>
+        )}
       </form>
     </section>
   );

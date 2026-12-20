@@ -25,7 +25,7 @@ export async function apiFetch<T>(
 
     throw new ApiError(
       response.status,
-      body?.message ?? "Something went wrong"
+      body?.message ?? body?.error?.message ?? "Something went wrong"
     );
   }
 
