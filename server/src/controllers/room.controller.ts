@@ -1,7 +1,24 @@
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/auth.middleware";
-import { createRoom } from "../services/room.service";
-import { createRoomSchema } from "../validators/room.validator";
+import { createRoom, getRoomsByLocation } from "../services/room.service";
+import { createRoomSchema, roomFeedSchema } from "../validators/room.validator";
+
+export async function getRoomsByLocationController(req: AuthenticatedRequest, res: Response) {
+  if (!req.userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+  const parsed = roomFeedSchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: { code: "INVALID_ROOM_QUERY", message: "Invalid location or pagination parameters." } });
+    return;
+  }
+  try {
+    res.json(await getRoomsByLocation(parsed.data));
+  } catch {
+    res.status(500).json({ error: { code: "ROOM_FETCH_FAILED", message: "Unable to load rooms." } });
+  }
+}
 
 export async function createRoomController(req: AuthenticatedRequest, res: Response) {
   if (!req.userId) {

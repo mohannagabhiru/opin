@@ -8,7 +8,7 @@ import { generateAccessToken } from "../src/utils/jwt";
 
 test("POST /api/rooms validates room details and persists the signed-in owner", {
   skip: !process.env.LOCATION_TEST_ADMIN_URL,
-}, async () => {
+}, async (t) => {
   const url = new URL(process.env.LOCATION_TEST_ADMIN_URL!);
   const admin = new Pool({ connectionString: url.href });
   const database = "opin_test_" + randomUUID().replaceAll("-", "");
@@ -69,7 +69,35 @@ test("POST /api/rooms validates room details and persists the signed-in owner", 
           assert.deepEqual(members.rows, [{ user_id: ownerId }]);
         }
 
-        // Reject subsequent memberships while keeping the two existing rows.
+        await t.test("non-members can discover public and private rooms at the exact place across pages", async () => {
+          const visitorId = "b".repeat(24);
+          await pool.query("INSERT INTO users (id,username,email,password_hash,active_session_id) VALUES ($1,'visitor','visitor@test','x',$2)", [visitorId, sessionId]);
+          const visitorCookie = "accessToken=" + generateAccessToken(visitorId, sessionId);
+          const listUrl = endpoint + "?osmType=relation&osmId=101";
+          const get = (url: string, token = visitorCookie) => fetch(url, { headers: { Cookie: token } });
+          assert.equal((await fetch(listUrl)).status, 401);
+          for (const url of [endpoint, listUrl + "&cursor=bad", listUrl + "&limit=51"]) {
+            assert.equal((await get(url)).status, 400);
+          }
+          const privateRoom = (await (await post({ name: "Members", location })).json()).room;
+          await post({ name: "Other city", visibility: "public", location: { ...location, osmType: "way" } });
+          const roomIds = (page: { items: { id: string }[] }) => page.items.map(item => item.id);
+          const visitorPage = await (await get(listUrl)).json();
+          for (const room of [privateRoom, publicRoom]) {
+            assert.deepEqual(visitorPage.items.find((item: { id: string }) => item.id === room.id),
+              { id: room.id, name: room.name, visibility: room.visibility });
+          }
+          assert.deepEqual(roomIds(await (await get(listUrl, cookie)).json()).sort(), [privateRoom.id, publicRoom.id].sort());
+          await pool.query("UPDATE rooms SET created_at = $1 WHERE location_id = $2", ["2026-01-01T00:00:00.000Z", publicRoom.locationId]);
+          const first = await (await get(listUrl + "&limit=1")).json();
+          assert.equal(first.pagination.hasMore, true);
+          const secondPage = await (await get(listUrl + "&limit=1&cursor=" + first.nextCursor)).json();
+          assert.deepEqual([...roomIds(first), ...roomIds(secondPage)], [privateRoom.id, publicRoom.id].sort().reverse());
+          assert.equal(secondPage.nextCursor, null);
+          assert.deepEqual(roomIds(await (await get(endpoint + "?osmType=node&osmId=101")).json()), []);
+        });
+
+        // Reject subsequent memberships while keeping existing rows.
         await pool.query("ALTER TABLE room_members ADD CONSTRAINT test_reject_members CHECK (false) NOT VALID");
         const failed = await post({ name: "Rolled back room", location: { ...location, osmId: "102" } });
         assert.equal(failed.status, 500);
