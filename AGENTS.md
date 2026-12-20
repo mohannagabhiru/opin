@@ -5,8 +5,9 @@ These instructions apply throughout the repository. This platform lets users pub
 ## Project structure
 
 - Keep React and TypeScript feature code under `client/src/features/<feature>/`. Use the feature's `api.ts` for request and response types and calls through the shared client in `client/src/services/api.ts`. Use TanStack Query for server state. Keep navigation in `client/src/routes/` and shared layouts in `client/src/layouts/`.
-- Mount Express routers in `server/src/app.ts`. Keep endpoint paths and middleware ordering in `routes/`, HTTP parsing and response mapping in `controllers/`, Zod schemas in `validators/`, and business rules and transaction boundaries in `services/` under `server/src/`.
-- Follow the existing model or persistence service for SQL and row mapping. Use the pool from `server/src/config/database.ts`. Keep numbered SQL migrations in `server/migrations/`, database tooling in `server/scripts/`, and backend tests in `server/tests/`.
+- Mount Express routers in `server/src/app.ts`. Under `server/src/`, keep endpoint paths and middleware ordering in `routes/`. Controllers in `controllers/` validate HTTP input with the feature's Zod schema from `validators/`, call the service, and map results and expected failures to the documented HTTP status and response shape.
+- Keep business rules and transaction boundaries in `services/`. A feature service may query the database directly using the pool from `server/src/config/database.ts`. Reuse existing persistence code. Introduce a model or persistence helper when multiple operations share queries or row mapping.
+- Keep numbered SQL migrations in `server/migrations/`, database tooling in `server/scripts/`, and backend tests in `server/tests/`.
 
 ## Naming and scope
 
@@ -15,29 +16,23 @@ These instructions apply throughout the repository. This platform lets users pub
 - Use plural snake_case table names, snake_case columns, descriptive foreign keys such as `author_id`, and index names that identify their table and purpose.
 - Keep changes within the requested feature. Preserve existing API shapes, status codes, optional fields and cursor behavior unless the task explicitly changes them. Reuse established utilities before introducing dependencies or shared abstractions.
 
-## CSS Guidelines
+## CSS guidelines
 
-- Prefer conventional, widely used CSS patterns with a focus on readability, simplicity and maintainability.
-- Use Flexbox, Grid, standard sizing properties, consistent spacing and media queries for responsive layouts.
-- Prefer `rem`, `px` and `%` units where appropriate.
-- Avoid unnecessary use of `clamp()`, `min()`, `max()`, complex `calc()`, dynamic viewport units, advanced selectors and complex nesting.
-- Reuse existing CSS variables, components and styling conventions.
-- Avoid excessive specificity, `!important`, unnecessary positioning and visual effects.
-- Ensure responsive layouts, accessibility and consistent styling.
-- Use advanced CSS features only when they provide a clear benefit over simpler alternatives.
-- Do not overengineer styling or introduce new styling dependencies without justification.
+- Reuse existing components, CSS variables and spacing conventions. Keep selectors simple.
+- Build accessible, responsive layouts with Flexbox or Grid, standard units such as `rem`, `px` and `%`, and media queries.
+- Use advanced CSS or add a styling dependency only when it solves a specific layout problem.
 
 ## Authentication and data handling
 
-- Apply `requireAuth` to protected routes. Derive the acting user's ID from the verified session. Validate untrusted input at the HTTP boundary and enforce resource-level permissions on the server for reads and writes.
+- Apply `requireAuth` to protected routes. Derive the acting user's ID from the verified session. Enforce resource-level permissions on the server for reads and writes.
 - Parameterize SQL values. Use database constraints for invariants and one checked-out client for every statement in a transaction. Roll back on failure and release the client in a finally block.
 - For feeds, apply access and visibility filters in SQL before pagination. Preserve the descending `(created_at, id)` ordering and matching cursor predicate. Cover equal timestamps and page boundaries when changing feed behavior.
-- Map expected failures to the endpoint's documented HTTP status and error shape. Keep internal SQL errors, tokens, passwords and connection strings out of client responses and logs.
+- Keep internal SQL errors, tokens, passwords and connection strings out of client responses and logs.
 
 ## Database migrations
 
-- Add a new numbered SQL file and register its version in `server/scripts/migrate.ts`. Treat applied migrations as immutable. The runner executes pending migrations in one transaction under an advisory lock.
-- Match foreign keys to their referenced type and collation. User and opinion IDs are 24-character lowercase hexadecimal text with C collation. Location IDs are UUIDs. Use `timestamptz(3)` for timestamps and set `updated_at` explicitly on changes.
+- Add a new numbered SQL file and register its version in `server/scripts/migrate.ts`. Treat applied migrations as immutable. Check `opin_migrations` when local application status is uncertain. If a migration has reached a shared or deployed database, or its deployment history is unknown, make the change in a new numbered migration. The runner executes pending migrations in one transaction under an advisory lock.
+- Match foreign keys to their referenced type and collation. User and opinion IDs are 24-character lowercase hexadecimal text with C collation. Room and location IDs are UUIDs. Use `timestamptz(3)` for timestamps and set `updated_at` explicitly on changes.
 - Check migrations against existing rows, older application writes, the legacy import path and integration fixtures that apply migrations explicitly. Choose indexes and deletion behavior for the actual queries and lifecycle. Review large-table locking before deployment.
 
 ## Commands and verification
