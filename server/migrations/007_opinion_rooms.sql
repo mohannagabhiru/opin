@@ -7,12 +7,6 @@ CREATE INDEX rooms_public_discovery ON rooms (created_at DESC, id DESC)
 DROP INDEX rooms_owner;
 CREATE INDEX rooms_owner ON rooms (owner_id, created_at DESC, id DESC);
 
-DROP INDEX room_members_user;
-CREATE INDEX room_members_user ON room_members (user_id, status, joined_at DESC, room_id DESC);
-
-CREATE INDEX room_members_pending ON room_members (room_id, requested_at DESC, user_id DESC)
-  WHERE status = 'pending';
-
 CREATE INDEX opinions_room_feed ON opinions (room_id, status, created_at DESC, id DESC)
   WHERE room_id IS NOT NULL;
 
