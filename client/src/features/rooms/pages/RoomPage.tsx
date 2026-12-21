@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useOutletContext } from "react-router-dom";
 import type { CurrentLocation } from "../../locations/api";
 import { ApiError } from "../../../services/api";
@@ -6,9 +6,20 @@ import { createRoom } from "../api";
 import "./RoomPage.css";
 
 export default function RoomPage() {
-  const creation = useMutation({ mutationFn: createRoom, retry: false });
+  const queryClient = useQueryClient();
+  const creation = useMutation({
+    mutationFn: createRoom,
+    retry: false,
+    onSuccess: (_, { location }) => {
+      if (location) {
+        return queryClient.invalidateQueries({
+          queryKey: ["roomsByLocation", location.osmType, location.osmId],
+          exact: true,
+        });
+      }
+    },
+  });
   const current = useOutletContext<CurrentLocation>();
-
   return (
     <section className="room-form" aria-labelledby="room-title">
       <h1 id="room-title">Room</h1>

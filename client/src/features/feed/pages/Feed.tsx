@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { createOpinion, getOpinionFeed } from "../api";
 import LocationAutocomplete from "../../locations/components/LocationAutocomplete";
 import type { LocationSelection } from "../../locations/api";
+import LocationRoomList from "../../rooms/components/LocationRoomList";
 
 export default function FeedPage() {
   const [location, setLocation] = useState<LocationSelection | null>(null);
@@ -63,6 +64,7 @@ export default function FeedPage() {
         ))}
       </div>
 
+      {selectedTab === "Rooms" ? <LocationRoomList /> : (
       <section aria-labelledby="local-feed-discussions">
         <h2 id="local-feed-discussions">Neighborhood discussions</h2>
         <div className="local-feed__grid">
@@ -111,6 +113,7 @@ export default function FeedPage() {
           })}
         </div>
       </section>
+      )}
     </section>
   );
 }

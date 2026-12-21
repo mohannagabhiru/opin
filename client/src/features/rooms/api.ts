@@ -25,3 +25,12 @@ export function createRoom(input: CreateRoomInput) {
     body: JSON.stringify(input),
   });
 }
+
+export function getRoomsByLocation(place: Pick<CurrentPlace, "osmType" | "osmId">, cursor: string | null, signal: AbortSignal) {
+  const params = new URLSearchParams({ osmType: place.osmType, osmId: place.osmId });
+
+  if (cursor) params.set("cursor", cursor);
+  return apiFetch<{ items: Pick<Room, "id" | "name" | "visibility">[]; nextCursor: string | null }>(
+    `/rooms?${params}`, { signal },
+  );
+}

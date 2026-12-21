@@ -44,6 +44,9 @@ These instructions apply throughout the repository. This platform lets users pub
 - Match foreign keys to their referenced type and collation. User and opinion IDs are 24-character lowercase hexadecimal text with C collation. Room and location IDs are UUIDs. Use `timestamptz(3)` for timestamps and set `updated_at` explicitly on changes.
 - Check migrations against existing rows, older application writes, the legacy import path and integration fixtures that apply migrations explicitly. Choose indexes and deletion behavior for the actual queries and lifecycle. Review large-table locking before deployment.
 
+## HTTP responses
+- Set the HTTP status code explicitly on every controller response, including 200 OK
+
 ## Commands and verification
 
 Run development commands from the repository root. Use the package directory indicated for checks.
