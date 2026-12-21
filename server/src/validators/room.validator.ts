@@ -11,6 +11,8 @@ export const createRoomSchema = z.object({
 
 export type CreateRoomInput = z.infer<typeof createRoomSchema>;
 
+export const roomAccessParamsSchema = z.object({ roomId: z.uuid() });
+
 const roomCursor = z.object({ createdAt: z.iso.datetime(), id: z.uuid() });
 
 export const roomFeedSchema = opinionFeedSchema.extend({
@@ -28,3 +30,22 @@ export const roomFeedSchema = opinionFeedSchema.extend({
 });
 
 export type RoomFeedInput = z.infer<typeof roomFeedSchema>;
+
+const userId = z.string().regex(/^[0-9a-f]{24}$/);
+const accessRequestCursor = z.object({ roomId: z.uuid(), requesterId: userId });
+
+export const accessRequestListSchema = opinionFeedSchema.extend({
+  userId,
+  roomId: z.uuid().optional(),
+  cursor: opinionFeedSchema.shape.cursor.transform((value, ctx) => {
+    if (!value) return undefined;
+    try {
+      return accessRequestCursor.parse(JSON.parse(Buffer.from(value, "base64url").toString("utf8")));
+    } catch {
+      ctx.addIssue({ code: "custom", message: "Invalid access request cursor." });
+      return z.NEVER;
+    }
+  }),
+});
+
+export type AccessRequestListInput = z.infer<typeof accessRequestListSchema>;

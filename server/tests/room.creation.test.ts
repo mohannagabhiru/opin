@@ -55,6 +55,8 @@ test("POST /api/rooms validates room details and persists the signed-in owner", 
         assert.equal(room.locationId, null);
         const saved = await pool.query("SELECT id, owner_id, name, description, visibility FROM rooms");
         assert.deepEqual(saved.rows, [{ id: room.id, owner_id: ownerId, name: "First room", description: null, visibility: "private" }]);
+        // The first owner predates the status column; subsequent owners use its default.
+        await pool.query(await readFile("migrations/009_room_member_status.sql", "utf8"));
         const location = { name: "Test city", osmType: "relation", osmId: "101", longitude: 77, latitude: 12 };
         const second = await post({ name: "Public room", visibility: "public", description: " Welcome ", location });
         assert.equal(second.status, 201);
@@ -65,9 +67,21 @@ test("POST /api/rooms validates room details and persists the signed-in owner", 
           "SELECT l.id, l.name FROM rooms r JOIN locations l ON l.id = r.location_id WHERE r.id = $1", [publicRoom.id]);
         assert.deepEqual(linked.rows, [{ id: publicRoom.locationId, name: "Test city" }]);
         for (const roomId of [room.id, publicRoom.id]) {
-          const members = await pool.query("SELECT user_id FROM room_members WHERE room_id = $1", [roomId]);
-          assert.deepEqual(members.rows, [{ user_id: ownerId }]);
+          const members = await pool.query("SELECT user_id, status FROM room_members WHERE room_id = $1", [roomId]);
+          assert.deepEqual(members.rows, [{ user_id: ownerId, status: "active" }]);
         }
+
+        await t.test("room memberships accept only the supported statuses", async () => {
+          const updateStatus = (status: string | null) => pool.query(
+            "UPDATE room_members SET status = $1 WHERE room_id = $2 AND user_id = $3 RETURNING status",
+            [status, room.id, ownerId],
+          );
+          for (const status of ["pending", "rejected", "removed", "blocked", "active"]) {
+            assert.deepEqual((await updateStatus(status)).rows, [{ status }]);
+          }
+          await assert.rejects(updateStatus("unknown"), { code: "23514" });
+          await assert.rejects(updateStatus(null), { code: "23502" });
+        });
 
         await t.test("non-members can discover public and private rooms at the exact place across pages", async () => {
           const visitorId = "b".repeat(24);
@@ -85,7 +99,7 @@ test("POST /api/rooms validates room details and persists the signed-in owner", 
           const visitorPage = await (await get(listUrl)).json();
           for (const room of [privateRoom, publicRoom]) {
             assert.deepEqual(visitorPage.items.find((item: { id: string }) => item.id === room.id),
-              { id: room.id, name: room.name, visibility: room.visibility });
+              { id: room.id, name: room.name, visibility: room.visibility, myMembershipStatus: null });
           }
           assert.deepEqual(roomIds(await (await get(listUrl, cookie)).json()).sort(), [privateRoom.id, publicRoom.id].sort());
           await pool.query("UPDATE rooms SET created_at = $1 WHERE location_id = $2", ["2026-01-01T00:00:00.000Z", publicRoom.locationId]);
@@ -95,6 +109,63 @@ test("POST /api/rooms validates room details and persists the signed-in owner", 
           assert.deepEqual([...roomIds(first), ...roomIds(secondPage)], [privateRoom.id, publicRoom.id].sort().reverse());
           assert.equal(secondPage.nextCursor, null);
           assert.deepEqual(roomIds(await (await get(endpoint + "?osmType=node&osmId=101")).json()), []);
+        });
+
+        await t.test("access requests use the session and preserve membership rules across retries", async (t) => {
+          const requesterId = "c".repeat(24);
+          await pool.query(
+            "INSERT INTO users (id,username,email,password_hash,active_session_id) VALUES ($1,'requester','requester@test','x',$2)",
+            [requesterId, sessionId],
+          );
+          const requesterCookie = "accessToken=" + generateAccessToken(requesterId, sessionId);
+          const requestAccess = (roomId: string, token = requesterCookie) =>
+            fetch(endpoint + "/" + roomId + "/access-requests", { method: "POST", headers: { Cookie: token } });
+          assert.equal((await requestAccess(room.id, "")).status, 401);
+          assert.equal((await requestAccess("invalid")).status, 400);
+          assert.equal((await requestAccess(randomUUID())).status, 404);
+          assert.equal((await requestAccess(room.id, cookie)).status, 409);
+
+          const attempts = await Promise.all([requestAccess(room.id), requestAccess(room.id)]);
+          assert.deepEqual(attempts.map(response => response.status).sort(), [200, 201]);
+          for (const response of attempts) {
+            assert.deepEqual(await response.json(), { roomId: room.id, status: "pending" });
+          }
+          assert.equal((await requestAccess(publicRoom.id)).status, 201);
+          await t.test("owners page pending requests and requesters see their own status", async () => {
+            const inbox = endpoint + "/access-requests?userId=" + ownerId;
+            const get = (url: string, token = cookie) => fetch(url, { headers: { Cookie: token } });
+            assert.equal((await fetch(inbox)).status, 401);
+            assert.equal((await get(inbox, requesterCookie)).status, 403);
+            assert.equal((await get(inbox + "&roomId=invalid")).status, 400);
+            assert.equal((await get(inbox + "&cursor=bad")).status, 400);
+            assert.equal((await get(endpoint + "/access-requests?userId=invalid")).status, 400);
+            const otherInbox = endpoint + "/access-requests?userId=" + requesterId + "&roomId=" + publicRoom.id;
+            assert.deepEqual(await (await get(otherInbox, requesterCookie)).json(), { items: [], nextCursor: null });
+
+            const onlyRoom = await (await get(inbox + "&roomId=" + publicRoom.id)).json();
+            assert.deepEqual(onlyRoom, { items: [{
+              roomId: publicRoom.id, roomName: publicRoom.name, userId: requesterId, username: "requester", status: "pending",
+            }], nextCursor: null });
+            const first = await (await get(inbox + "&limit=1")).json();
+            assert.ok(first.nextCursor);
+            const second = await (await get(inbox + "&limit=1&cursor=" + first.nextCursor)).json();
+            assert.equal(second.nextCursor, null);
+            assert.deepEqual([first.items[0].roomId, second.items[0].roomId], [room.id, publicRoom.id].sort());
+            const discovery = endpoint + "?osmType=relation&osmId=101";
+            for (const [token, expected] of [[requesterCookie, "pending"], [cookie, "active"]]) {
+              const page = await (await get(discovery, token)).json();
+              assert.equal(page.items.find((item: { id: string }) => item.id === publicRoom.id).myMembershipStatus, expected);
+            }
+          });
+          for (const [status, expectedCode, expectedStatus] of [
+            ["rejected", 200, "pending"], ["removed", 200, "pending"],
+            ["active", 409, "active"], ["blocked", 403, "blocked"],
+          ] as const) {
+            await pool.query("UPDATE room_members SET status = $3 WHERE room_id = $1 AND user_id = $2", [room.id, requesterId, status]);
+            assert.equal((await requestAccess(room.id)).status, expectedCode);
+            const membership = await pool.query("SELECT status FROM room_members WHERE room_id = $1 AND user_id = $2", [room.id, requesterId]);
+            assert.deepEqual(membership.rows, [{ status: expectedStatus }]);
+          }
         });
 
         // Reject subsequent memberships while keeping existing rows.

@@ -26,7 +26,8 @@ test("opinion creation links optional selections atomically and preserves legacy
       await pool.query(`INSERT INTO opinions (id, author_id, content_text, display_name, normalized_name,
         osm_type, osm_id, longitude, latitude) VALUES ($1,$2,'old','Legacy','legacy','node','8',0,0)`,
         ["b".repeat(24), authorId]);
-      for (const file of ["004_opinion_location.sql", "005_rooms.sql", "006_room_members.sql", "007_opinion_rooms.sql"]) {
+      for (const file of ["004_opinion_location.sql", "005_rooms.sql", "006_room_members.sql", "007_opinion_rooms.sql",
+        "008_room_location.sql", "009_room_member_status.sql"]) {
         await pool.query(await readFile("migrations/" + file, "utf8"));
       }
 

@@ -26,11 +26,19 @@ export function createRoom(input: CreateRoomInput) {
   });
 }
 
+export type RoomSummary = Pick<Room, "id" | "name" | "visibility"> & {
+  myMembershipStatus: "active" | "pending" | "removed" | "rejected" | "blocked" | null;
+};
+
+export function requestRoomAccess(roomId: string) {
+  return apiFetch<{ roomId: string; status: "pending" }>(`/rooms/${roomId}/access-requests`, { method: "POST" });
+}
+
 export function getRoomsByLocation(place: Pick<CurrentPlace, "osmType" | "osmId">, cursor: string | null, signal: AbortSignal) {
   const params = new URLSearchParams({ osmType: place.osmType, osmId: place.osmId });
 
   if (cursor) params.set("cursor", cursor);
-  return apiFetch<{ items: Pick<Room, "id" | "name" | "visibility">[]; nextCursor: string | null }>(
+  return apiFetch<{ items: RoomSummary[]; nextCursor: string | null }>(
     `/rooms?${params}`, { signal },
   );
 }

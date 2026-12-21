@@ -14,7 +14,6 @@ export default function RoomPage() {
       if (location) {
         return queryClient.invalidateQueries({
           queryKey: ["roomsByLocation", location.osmType, location.osmId],
-          exact: true,
         });
       }
     },
