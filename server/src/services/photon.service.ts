@@ -101,6 +101,13 @@ export class PhotonGeocodingService implements GeocodingProvider {
     return results[0] ?? null;
   }
 
+  async nearbySettlements({ latitude, longitude, accuracy }: Coordinates & { accuracy: number }) {
+    return this.request("reverse", {
+      lat: String(latitude), lon: String(longitude), layer: "city", limit: "5",
+      radius: String(Math.min(25, Math.max(10, accuracy / 1000))),
+    });
+  }
+
   private async request(path: string, params: Record<string, string>): Promise<GeocodedLocation[]> {
     const url = new URL(path, this.baseUrl.replace(/\/?$/, "/"));
     url.search = new URLSearchParams(params).toString();

@@ -1,0 +1,132 @@
+.local-feed__card.private-room {
+  position: relative;
+  justify-content: space-between;
+  gap: 1.25rem;
+  border-color: var(--line);
+  background: linear-gradient(125deg, var(--tint), var(--bg) 78%);
+}
+
+.private-room__heading {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+}
+
+.room-lock {
+  display: inline-grid;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: var(--bg);
+  color: var(--accent);
+}
+
+.private-room__label, .private-room__footer {
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.private-room h3 {
+  margin: .15rem 0 0;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.private-room__footer {
+  padding-top: .75rem;
+  border-top: 1px solid var(--line);
+}
+
+.private-room__open {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.private-room__open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 1.1rem;
+  content: "";
+}
+
+.private-room__open:hover::after {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.private-room__open:focus-visible::after, .private-room:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.room-access-dialog {
+  box-sizing: border-box;
+  width: min(26rem, calc(100% - 2rem));
+  margin: auto;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 1rem 4rem rgb(10 35 24 / 20%);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.room-access-dialog::backdrop {
+  background: rgb(11 28 21 / 58%);
+}
+
+.room-access-dialog .room-lock {
+  background: var(--tint);
+}
+
+.room-access-dialog h2 {
+  margin: 1rem 0 .5rem;
+  line-height: 1.25;
+}
+
+.room-access-dialog p {
+  margin: .5rem 0;
+  color: var(--muted);
+}
+
+.room-access-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .6rem;
+  margin-top: 1.5rem;
+}
+
+.room-access-dialog__actions button {
+  min-height: 44px;
+  padding: .5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.room-access-dialog__actions .room-access-dialog__send {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.room-access-dialog__actions button:disabled {
+  opacity: .65;
+  cursor: default;
+}

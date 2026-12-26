@@ -1,7 +1,30 @@
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/auth.middleware";
-import { createRoom, getRoomsByLocation, listPendingRoomRequests, requestRoomAccess } from "../services/room.service";
-import { accessRequestListSchema, createRoomSchema, roomAccessParamsSchema, roomFeedSchema } from "../validators/room.validator";
+import { createRoom, getRoomsByLocation, listPendingRoomRequests, requestRoomAccess, reviewRoomAccess } from "../services/room.service";
+import { accessRequestListSchema, createRoomSchema, reviewRequestBodySchema, reviewRequestParamsSchema, roomAccessParamsSchema, roomFeedSchema } from "../validators/room.validator";
+
+export async function reviewRoomAccessController(req: AuthenticatedRequest, res: Response) {
+  if (!req.userId) {
+    res.status(401).json({ message: "Authentication required" });
+    return;
+  }
+  const params = reviewRequestParamsSchema.safeParse(req.params);
+  const body = reviewRequestBodySchema.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: { code: "INVALID_ACCESS_DECISION", message: "Provide valid room and requester IDs and an accept or reject decision." } });
+    return;
+}
+  try {
+    const result = await reviewRoomAccess({ ...params.data, ...body.data, ownerId: req.userId });
+    if (!result) {
+      res.status(404).json({ error: { code: "PENDING_REQUEST_NOT_FOUND", message: "No pending request is available to review." } });
+      return;
+    }
+    res.status(200).json({ ...params.data, status: result.status });
+  } catch {
+    res.status(500).json({ error: { code: "ACCESS_REVIEW_FAILED", message: "Unable to review access request." } });
+  }
+}
 
 export async function listPendingRoomRequestsController(req: AuthenticatedRequest, res: Response) {
   if (!req.userId) {

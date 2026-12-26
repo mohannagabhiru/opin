@@ -2,7 +2,7 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { searchLocationsController } from "../controllers/location.controller";
-import { resolveCurrentPlace } from "../services/location.service";
+import { findNearbyPlace, resolveCurrentPlace } from "../services/location.service";
 import { z } from "zod";
 
 const router = Router();
@@ -40,6 +40,19 @@ router.post("/reverse", locationSearchLimiter, async (req, res) => {
     res.json(await resolveCurrentPlace(point.data));
   } catch {
     res.status(502).json({ message: "Location lookup unavailable." });
+  }
+});
+
+router.post("/nearby", locationSearchLimiter, async (req, res) => {
+  const position = coordinates.extend({ accuracy: z.number().nonnegative() }).safeParse(req.body);
+  if (!position.success) {
+    res.status(400).json({ message: "Invalid position." });
+    return;
+  }
+  try {
+    res.status(200).json({ location: await findNearbyPlace(position.data) });
+  } catch {
+    res.status(502).json({ message: "Nearby location lookup unavailable." });
   }
 });
 

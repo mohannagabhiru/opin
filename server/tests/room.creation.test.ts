@@ -48,11 +48,13 @@ test("POST /api/rooms validates room details and persists the signed-in owner", 
         for (const body of [{}, { name: " " }, { name: "Room", visibility: "other" }, { name: "Room", description: 7 }]) {
           assert.equal((await post(body)).status, 400);
         }
-        const response = await post({ name: " First room ", description: " ", ownerId: "b".repeat(24) });
+        assert.equal((await post({ name: "Missing place" })).status, 400);
+        const firstLocation = { name: "First city", osmType: "node", osmId: "100", longitude: 77, latitude: 12 };
+        const response = await post({ location: firstLocation, name: " First room ", description: " ", ownerId: "b".repeat(24) });
         assert.equal(response.status, 201);
         const { room } = await response.json();
         assert.equal(room.ownerId, ownerId);
-        assert.equal(room.locationId, null);
+        assert.ok(room.locationId);
         const saved = await pool.query("SELECT id, owner_id, name, description, visibility FROM rooms");
         assert.deepEqual(saved.rows, [{ id: room.id, owner_id: ownerId, name: "First room", description: null, visibility: "private" }]);
         // The first owner predates the status column; subsequent owners use its default.
@@ -99,7 +101,7 @@ test("POST /api/rooms validates room details and persists the signed-in owner", 
           const visitorPage = await (await get(listUrl)).json();
           for (const room of [privateRoom, publicRoom]) {
             assert.deepEqual(visitorPage.items.find((item: { id: string }) => item.id === room.id),
-              { id: room.id, name: room.name, visibility: room.visibility, myMembershipStatus: null });
+              { id: room.id, name: room.name, visibility: room.visibility, locationName: location.name, myMembershipStatus: null });
           }
           assert.deepEqual(roomIds(await (await get(listUrl, cookie)).json()).sort(), [privateRoom.id, publicRoom.id].sort());
           await pool.query("UPDATE rooms SET created_at = $1 WHERE location_id = $2", ["2026-01-01T00:00:00.000Z", publicRoom.locationId]);
@@ -156,6 +158,24 @@ test("POST /api/rooms validates room details and persists the signed-in owner", 
               const page = await (await get(discovery, token)).json();
               assert.equal(page.items.find((item: { id: string }) => item.id === publicRoom.id).myMembershipStatus, expected);
             }
+          });
+          await t.test("only the owner can decide a pending request once", async () => {
+            const review = (decision: string, token = cookie) => fetch(
+              endpoint + "/" + publicRoom.id + "/access-requests/" + requesterId, {
+                method: "PATCH", headers: { Cookie: token, "Content-Type": "application/json" },
+                body: JSON.stringify({ decision }),
+              });
+            assert.equal((await review("accept", "")).status, 401);
+            assert.equal((await review("approve")).status, 400);
+            assert.equal((await review("accept", requesterCookie)).status, 404);
+            const rejected = await review("reject");
+            assert.equal(rejected.status, 200);
+            assert.equal((await rejected.json()).status, "rejected");
+            assert.equal((await requestAccess(publicRoom.id)).status, 200);
+            const decisions = await Promise.all([review("accept"), review("accept")]);
+            assert.deepEqual(decisions.map(response => response.status).sort(), [200, 404]);
+            assert.equal((await review("reject")).status, 404);
+            assert.equal((await requestAccess(publicRoom.id)).status, 409);
           });
           for (const [status, expectedCode, expectedStatus] of [
             ["rejected", 200, "pending"], ["removed", 200, "pending"],

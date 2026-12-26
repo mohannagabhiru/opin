@@ -16,7 +16,16 @@ export type CurrentPlace = Pick<LocationSelection, "osmType" | "osmId" | "latitu
   name: string;
 };
 
+export type DevicePosition = { latitude: number; longitude: number; accuracy: number };
+
+export function nearbyPlace(position: DevicePosition, signal: AbortSignal) {
+  return apiFetch<{ location: CurrentPlace | null }>("/locations/nearby", {
+    method: "POST", body: JSON.stringify(position), signal,
+  });
+}
+
 export type CurrentLocation = {
+  position?: DevicePosition;
   pending: boolean;
   label: string;
   location: CurrentPlace | null;

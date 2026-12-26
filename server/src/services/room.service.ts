@@ -4,6 +4,22 @@ import type { AccessRequestListInput, CreateRoomInput, RoomFeedInput } from "../
 
 type AccessRequestResult = "created" | "pending" | "alreadyMember" | "blocked" | "roomNotFound";
 
+export async function reviewRoomAccess({ roomId, requesterId, ownerId, decision }: {
+  roomId: string;
+  requesterId: string;
+  ownerId: string;
+  decision: "accept" | "reject";
+}) {
+  const result = await pool.query<{ status: "active" | "rejected" }>(
+    `UPDATE room_members AS m SET status = $4
+     WHERE m.room_id = $1 AND m.user_id = $2 AND m.status = 'pending'
+       AND EXISTS (SELECT 1 FROM rooms WHERE id = m.room_id AND owner_id = $3 FOR SHARE)
+     RETURNING m.status`,
+    [roomId, requesterId, ownerId, decision === "accept" ? "active" : "rejected"],
+  );
+  return result.rows[0] ?? null;
+}
+
 export async function requestRoomAccess({ roomId, userId }: {
   roomId: string;
   userId: string;
@@ -63,7 +79,7 @@ export async function createRoom({ ownerId, name, description, visibility, locat
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const locationId = location ? await upsertSelectedLocation(location, client) : null;
+    const locationId = await upsertSelectedLocation(location, client);
     const result = await client.query(
       `INSERT INTO rooms (owner_id, name, description, visibility, location_id)
        VALUES ($1, $2, $3, $4, $5)
@@ -85,7 +101,7 @@ export async function createRoom({ ownerId, name, description, visibility, locat
 
 export async function getRoomsByLocation({ osmType, osmId, cursor, limit, userId }: RoomFeedInput & { userId: string }) {
   const result = await pool.query(
-    `SELECT r.id, r.name, r.visibility, r.created_at AS "createdAt", m.status AS "myMembershipStatus"
+    `SELECT r.id, r.name, l.name AS "locationName", r.visibility, r.created_at AS "createdAt", m.status AS "myMembershipStatus"
      FROM locations l JOIN rooms r ON r.location_id = l.id
      LEFT JOIN room_members m ON m.room_id = r.id AND m.user_id = $6
      WHERE l.osm_type = $1 AND l.osm_id = $2
@@ -95,7 +111,7 @@ export async function getRoomsByLocation({ osmType, osmId, cursor, limit, userId
     [osmType, osmId, cursor?.createdAt ?? null, cursor?.id ?? null, limit + 1, userId],
   );
   const page = result.rows.slice(0, limit);
-  const items = page.map(({ id, name, visibility, myMembershipStatus }) => ({ id, name, visibility, myMembershipStatus }));
+  const items = page.map(({ id, name, locationName, visibility, myMembershipStatus }) => ({ id, name, locationName, visibility, myMembershipStatus }));
   const hasMore = result.rows.length > limit;
   const last = page.at(-1);
   const nextCursor = hasMore && last

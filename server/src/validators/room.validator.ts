@@ -5,7 +5,7 @@ import { opinionFeedSchema } from "./opinion.validator";
 export const createRoomSchema = z.object({
   name: z.string().trim().min(1, "Room name is required."),
   description: z.string().trim().optional(),
-  location: selectedLocationSchema.optional(),
+  location: selectedLocationSchema,
   visibility: z.enum(["private", "public"]).default("private"),
 });
 
@@ -32,6 +32,8 @@ export const roomFeedSchema = opinionFeedSchema.extend({
 export type RoomFeedInput = z.infer<typeof roomFeedSchema>;
 
 const userId = z.string().regex(/^[0-9a-f]{24}$/);
+export const reviewRequestParamsSchema = roomAccessParamsSchema.extend({ requesterId: userId });
+export const reviewRequestBodySchema = z.object({ decision: z.enum(["accept", "reject"]) });
 const accessRequestCursor = z.object({ roomId: z.uuid(), requesterId: userId });
 
 export const accessRequestListSchema = opinionFeedSchema.extend({

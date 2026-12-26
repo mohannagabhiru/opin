@@ -1,4 +1,4 @@
-﻿import { pool } from "../config/database";
+import { pool } from "../config/database";
 import type { GeocodedLocation } from "./geocoding";
 import { PhotonGeocodingService } from "./photon.service";
 import type { LocationSearchInput } from "../validators/location.validator";
@@ -65,6 +65,16 @@ export async function resolveCurrentPlace(coordinates: { latitude: number; longi
     ...match, displayName: label,
   });
   return { label, location: selected.success ? selected.data : null };
+}
+
+export async function findNearbyPlace(position: { latitude: number; longitude: number; accuracy: number }) {
+  const candidates = await photon.nearbySettlements(position);
+  for (const candidate of candidates) {
+    if (!candidate.name || !isGeographic(candidate)) continue;
+    const result = selectedLocationSchema.safeParse(candidate);
+    if (result.success) return result.data;
+  }
+  return null;
 }
 
 async function searchStoredLocations({ query, countryCode, limit }: LocationSearchInput) {

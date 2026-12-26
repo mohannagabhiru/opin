@@ -87,6 +87,77 @@
   grid-column: 1 / -1;
 }
 
+.app-header__actions {
+  display: flex;
+  justify-self: end;
+  align-items: center;
+  gap: .5rem;
+}
+
+.app-header .app-header__bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.app-header__bell:hover, .app-header__bell[aria-expanded="true"] {
+  background: var(--accent-bg);
+}
+
+.app-header__notification-dot {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.app-header__requests {
+  position: absolute;
+  top: calc(100% + .35rem);
+  right: 1rem;
+  box-sizing: border-box;
+  width: min(23rem, calc(100% - 2rem));
+  max-height: 65dvh;
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: .9rem;
+  background: var(--bg);
+  color: var(--text-h);
+  box-shadow: var(--shadow);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.app-header__requests h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.app-header__requests ul {
+  margin: .65rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-header__requests li {
+  padding-block: .65rem;
+  border-top: 1px solid var(--border);
+}
+
+.app-header__requests button {
+  padding: .5rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+}
+
 @media (max-width: 40rem) {
   .app-header {
     grid-template-columns: 1fr auto;

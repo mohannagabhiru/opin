@@ -1,23 +1,83 @@
 import { skipToken, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import type { CurrentLocation, LocationSelection } from "../../locations/api";
 import LocationAutocomplete from "../../locations/components/LocationAutocomplete";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { getRoomsByLocation, requestRoomAccess, type RoomSummary } from "../api";
+import "./LocationRoomList.css";
+
+function RoomLock() {
+  return (
+    <span className="room-lock" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+        <rect x="5" y="10" width="14" height="11" rx="3" />
+        <path d="M12 14v3" strokeLinecap="round" />
+      </svg>
+    </span>
+  );
+}
 
 function RoomCard({ room }: { room: RoomSummary }) {
   const queryClient = useQueryClient();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const card = useRef<HTMLElement>(null);
+  const titleId = useId();
   const request = useMutation({
     mutationFn: requestRoomAccess,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["roomsByLocation"] }),
   });
   const status = room.myMembershipStatus;
   const canRequest = status === null || status === "rejected" || status === "removed";
+  if (room.visibility === "private") {
+    return (
+      <article className="local-feed__card private-room" ref={card} tabIndex={-1} aria-label={room.name}>
+        <div className="private-room__heading">
+          <RoomLock />
+          <div>
+            <span className="private-room__label">Private room</span>
+            <h3>{room.name}</h3>
+            <p>{room.locationName}</p>
+          </div>
+        </div>
+        <div className="private-room__footer" aria-live="polite">
+          {canRequest ? (
+            <button className="private-room__open" type="button" aria-haspopup="dialog"
+              aria-label={`Request access to ${room.name}`} onClick={() => {
+                request.reset();
+                dialog.current?.showModal();
+              }}>
+              Request access <span aria-hidden="true">↗</span>
+            </button>
+          ) : status === "pending" ? "Request already raised" : status === "active" ? "Member" : "Access blocked"}
+        </div>
+        <dialog ref={dialog} className="room-access-dialog" aria-labelledby={titleId}
+          aria-describedby={titleId + "-description"}
+          onCancel={event => { if (request.isPending) event.preventDefault(); }}
+          onClose={() => {
+            if (!canRequest || request.isSuccess) card.current?.focus();
+          }}>
+          <RoomLock />
+          <h2 id={titleId}>Request access to {room.name}?</h2>
+          <p id={titleId + "-description"}>The room owner will review your request to join.</p>
+          {request.isError && <p role="alert">Couldn’t send your request. Please try again.</p>}
+          <div className="room-access-dialog__actions">
+            <button type="button" disabled={request.isPending} onClick={() => dialog.current?.close()}>Cancel</button>
+            <button type="button" className="room-access-dialog__send" disabled={!canRequest || request.isPending}
+              onClick={() => request.mutate(room.id, { onSuccess: () => dialog.current?.close() })}>
+              {request.isPending ? "Sending…" : "Send request"}
+            </button>
+          </div>
+        </dialog>
+      </article>
+    );
+  }
   return (
     <article className="local-feed__card">
       <h3>{room.name}</h3>
-      <span>{room.visibility === "public" ? "Public" : "Private"}</span>
+      <p>{room.locationName}</p>
+      <span>Public</span>
       {canRequest || status === "pending" ? (
         <button type="button" disabled={!canRequest || request.isPending} onClick={() => request.mutate(room.id)}>
           {status === "pending" ? "Request already raised" : request.isPending ? "Requesting…" : "Request access"}

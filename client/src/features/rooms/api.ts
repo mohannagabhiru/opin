@@ -4,7 +4,7 @@ import type { CurrentPlace } from "../locations/api";
 export type CreateRoomInput = {
   name: string;
   description?: string;
-  location?: CurrentPlace;
+  location: CurrentPlace | import("../locations/api").LocationSelection;
   visibility: "private" | "public";
 };
 
@@ -27,11 +27,28 @@ export function createRoom(input: CreateRoomInput) {
 }
 
 export type RoomSummary = Pick<Room, "id" | "name" | "visibility"> & {
+  locationName: string;
   myMembershipStatus: "active" | "pending" | "removed" | "rejected" | "blocked" | null;
 };
 
 export function requestRoomAccess(roomId: string) {
   return apiFetch<{ roomId: string; status: "pending" }>(`/rooms/${roomId}/access-requests`, { method: "POST" });
+}
+
+type PendingRoomRequest = {
+  roomId: string;
+  roomName: string;
+  userId: string;
+  username: string;
+  status: "pending";
+};
+
+export function getPendingRoomRequests(ownerId: string, cursor: string | null, signal: AbortSignal) {
+  const params = new URLSearchParams({ userId: ownerId });
+  if (cursor) params.set("cursor", cursor);
+  return apiFetch<{ items: PendingRoomRequest[]; nextCursor: string | null }>(
+    `/rooms/access-requests?${params}`, { signal },
+  );
 }
 
 export function getRoomsByLocation(place: Pick<CurrentPlace, "osmType" | "osmId">, cursor: string | null, signal: AbortSignal) {

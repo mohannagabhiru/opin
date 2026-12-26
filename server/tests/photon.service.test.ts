@@ -31,6 +31,20 @@ test("reverse sends named coordinates and handles no match", async () => {
   await assert.rejects(service.reverse({ latitude: 91, longitude: 0 }), { code: "INVALID_INPUT" });
 });
 
+test("nearby room lookup retains coordinate precision and bounds its search radius", async () => {
+  for (const [accuracy, radius] of [[50, 10], [15000, 15], [80000, 25]]) {
+    const service = new PhotonGeocodingService(base, 1000, async url => {
+      const params = new URL(String(url)).searchParams;
+      assert.equal(params.get("lat"), "12.34567");
+      assert.equal(params.get("lon"), "77.65432");
+      assert.equal(params.get("layer"), "city");
+      assert.equal(params.get("radius"), String(radius));
+      return Response.json({ features: [] });
+    });
+    assert.deepEqual(await service.nearbySettlements({ latitude: 12.34567, longitude: 77.65432, accuracy }), []);
+  }
+});
+
 test("reverse accepts missing address and extent", async () => {
   const service = new PhotonGeocodingService(base, 1000, async () => Response.json({
     features: [{ geometry: { type: "Point", coordinates: [0, 0] }, properties: {} }],
