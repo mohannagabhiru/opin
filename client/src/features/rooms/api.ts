@@ -35,7 +35,18 @@ export function requestRoomAccess(roomId: string) {
   return apiFetch<{ roomId: string; status: "pending" }>(`/rooms/${roomId}/access-requests`, { method: "POST" });
 }
 
-type PendingRoomRequest = {
+export function reviewRoomAccess({ roomId, requesterId, decision }: {
+  roomId: string;
+  requesterId: string;
+  decision: "accept" | "reject";
+}) {
+  return apiFetch<{ roomId: string; requesterId: string; status: "active" | "rejected" }>(
+    `/rooms/${roomId}/access-requests/${requesterId}`,
+    { method: "PATCH", body: JSON.stringify({ decision }) },
+  );
+}
+
+export type PendingRoomRequest = {
   roomId: string;
   roomName: string;
   userId: string;

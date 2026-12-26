@@ -152,6 +152,19 @@
   border-top: 1px solid var(--border);
 }
 
+.app-header__requests li button {
+  display: block;
+  margin-top: .4rem;
+}
+
+.app-header__requests h2:not(:first-of-type) {
+  margin-top: 1rem;
+}
+
+.app-header__requests p:empty {
+  margin: 0;
+}
+
 .app-header__requests button {
   padding: .5rem .75rem;
   border: 1px solid var(--border);

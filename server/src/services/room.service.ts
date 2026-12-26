@@ -11,10 +11,16 @@ export async function reviewRoomAccess({ roomId, requesterId, ownerId, decision 
   decision: "accept" | "reject";
 }) {
   const result = await pool.query<{ status: "active" | "rejected" }>(
-    `UPDATE room_members AS m SET status = $4
+    `WITH reviewed AS (
+     UPDATE room_members AS m SET status = $4
      WHERE m.room_id = $1 AND m.user_id = $2 AND m.status = 'pending'
        AND EXISTS (SELECT 1 FROM rooms WHERE id = m.room_id AND owner_id = $3 FOR SHARE)
-     RETURNING m.status`,
+     RETURNING m.status, m.room_id, m.user_id
+     ), notified AS (
+       INSERT INTO notifications (recipient_id, room_id, type)
+       SELECT user_id, room_id, 'room_access_approved' FROM reviewed WHERE status = 'active'
+     )
+     SELECT status FROM reviewed`,
     [roomId, requesterId, ownerId, decision === "accept" ? "active" : "rejected"],
   );
   return result.rows[0] ?? null;

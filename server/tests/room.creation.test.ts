@@ -59,6 +59,7 @@ test("POST /api/rooms validates room details and persists the signed-in owner", 
         assert.deepEqual(saved.rows, [{ id: room.id, owner_id: ownerId, name: "First room", description: null, visibility: "private" }]);
         // The first owner predates the status column; subsequent owners use its default.
         await pool.query(await readFile("migrations/009_room_member_status.sql", "utf8"));
+        await pool.query(await readFile("migrations/010_notifications.sql", "utf8"));
         const location = { name: "Test city", osmType: "relation", osmId: "101", longitude: 77, latitude: 12 };
         const second = await post({ name: "Public room", visibility: "public", description: " Welcome ", location });
         assert.equal(second.status, 201);
@@ -171,10 +172,26 @@ test("POST /api/rooms validates room details and persists the signed-in owner", 
             const rejected = await review("reject");
             assert.equal(rejected.status, 200);
             assert.equal((await rejected.json()).status, "rejected");
+            const notificationsUrl = new URL("/api/notifications", endpoint);
+            const notifications = async (token: string) =>
+              (await fetch(notificationsUrl, { headers: { Cookie: token } })).json();
+            assert.deepEqual((await notifications(requesterCookie)).items, []);
             assert.equal((await requestAccess(publicRoom.id)).status, 200);
             const decisions = await Promise.all([review("accept"), review("accept")]);
             assert.deepEqual(decisions.map(response => response.status).sort(), [200, 404]);
             assert.equal((await review("reject")).status, 404);
+            const { items } = await notifications(requesterCookie);
+            assert.equal(items.length, 1);
+            assert.equal(items[0].type, "room_access_approved");
+            assert.equal(items[0].roomId, publicRoom.id);
+            assert.equal(items[0].readAt, null);
+            assert.deepEqual((await notifications(cookie)).items, []);
+            const markRead = (token: string) => fetch(notificationsUrl + "/" + items[0].id + "/read", {
+              method: "PATCH", headers: { Cookie: token },
+            });
+            assert.equal((await markRead(cookie)).status, 404);
+            assert.equal((await markRead(requesterCookie)).status, 200);
+            assert.ok((await notifications(requesterCookie)).items[0].readAt);
             assert.equal((await requestAccess(publicRoom.id)).status, 409);
           });
           for (const [status, expectedCode, expectedStatus] of [

@@ -8,6 +8,7 @@ import cookieParser from "cookie-parser";
 import locationRoutes from "./routes/location.routes";
 import opinionRoutes from "./routes/opinion.routes";
 import roomRoutes from "./routes/room.routes";
+import notificationRoutes from "./routes/notification.routes";
 
 const app = express();
 app.use(helmet());
@@ -32,5 +33,6 @@ app.use("/api/auth", authRoutes);
 app.use("/api/locations", locationRoutes);
 app.use("/api/opinions", opinionRoutes);
 app.use("/api/rooms", roomRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 export default app;
